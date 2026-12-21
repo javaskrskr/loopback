@@ -1,0 +1,18 @@
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.vercel/
+
+# Logs & OS
+*.log
+.DS_Store
+
+# Local runtime scratch
+.loopback-local/

@@ -1,0 +1,6 @@
+.env
+.env.*
+.loopback-local
+.git
+node_modules
+dist

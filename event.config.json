@@ -1,0 +1,56 @@
+{
+  "eventId": "tokyo-ai-builders-01",
+  "title": "Tokyo AI Builders Night #01",
+  "titleJa": "Tokyo AI Builders Night #01",
+  "tagline": "Three builder talks, live bilingual Q&A, and hands-on agent patterns.",
+  "taglineJa": "3つの実践トーク・日英ライブQ&A・明日から動かせるエージェント設計",
+  "date": "2026-12-21",
+  "venue": "Shibuya Builder Loft · Tokyo",
+  "passcode": "TOKYO26",
+  "languages": ["en", "ja"],
+  "defaultTone": "warm, crisp, practical, builder-friendly, zero hype",
+  "konshinkaiPrompt": "Grab a drink, find someone building in the same lane, and share one bug you solved tonight.",
+  "konshinkaiPromptJa": "懇親会では同じテーマで開発している人を見つけて、今週ハマったバグと解決策を1つ共有しましょう。",
+  "talks": [
+    {
+      "id": "talk-1",
+      "badge": "Talk 01",
+      "speaker": "Kenji Takahashi",
+      "title": "Low-Latency Multimodal Agents in Production",
+      "titleJa": "低レイテンシなマルチモーダルエージェントの本番運用",
+      "summary": "Practical patterns for tool orchestration, streaming responses, and keeping agent loops resilient under real user traffic.",
+      "summaryJa": "ツール呼び出しのオーケストレーション、ストリーミング応答、実トラフィック下で壊れないエージェント設計の実践パターン。",
+      "tags": ["agents", "latency", "multimodal"]
+    },
+    {
+      "id": "talk-2",
+      "badge": "Talk 02",
+      "speaker": "Mina Sato",
+      "title": "Guardrails Without Friction: Fast Decisions Before Generation",
+      "titleJa": "体験を壊さないガードレール：生成前の高速意思決定",
+      "summary": "Using calibrated yes/no, choice, and rubric scoring in a single pass to block prompt injection, redact PII, and route requests cheaply.",
+      "summaryJa": "単一フォワードパスの確率付き判定（yes/no・選択・スコア）で、インジェクション防御・PIIマスク・低コストルーティングを実現する方法。",
+      "tags": ["safety", "decisions", "pii"]
+    },
+    {
+      "id": "talk-3",
+      "badge": "Talk 03",
+      "speaker": "Alex Watanabe",
+      "title": "From Meetup Notes to Shipped Weekend Demos",
+      "titleJa": "勉強会メモを週末の動くデモに変えるまで",
+      "summary": "Turning messy bilingual Q&A into structured decks, follow-up briefs, and runnable starter packs with server-side credential proxies.",
+      "summaryJa": "日英混在のQ&Aやメモを、サーバー側プロキシで鍵を守りながらスライド・個別ブリーフ・起動可能デモに変換するワークフロー。",
+      "tags": ["slides", "workflow", "security"]
+    }
+  ],
+  "demoAliases": [
+    "builder-07",
+    "shibuya-dev",
+    "kawaii-ops",
+    "minato-ml",
+    "ramen-rag",
+    "yoyogi-ui",
+    "akiba-edge",
+    "roppongi-pm"
+  ]
+}

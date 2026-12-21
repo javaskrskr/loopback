@@ -1,0 +1,35 @@
+{
+  "name": "loopback",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Open-source, reusable, bilingual (JP/EN) meetup Q&A, safety guard, live slide engine, and opt-in build brief pipeline powered by Gemini.",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "probe": "node --env-file=.env scripts/probe-models.mjs",
+    "seed:run": "node --env-file=.env scripts/run-seed-pipeline.mjs",
+    "start": "node server/start.mjs",
+    "probe:agent": "node --env-file=.env scripts/probe-agent.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.8.0",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}
