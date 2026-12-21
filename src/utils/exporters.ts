@@ -37,7 +37,6 @@ export function exportSlidesMarkdown(slides: SlideItem[], config: EventConfig): 
           '',
           ...s.bullets.map((b) => `- ${b}`),
           '',
-          s.speakerNotes ? `<!-- Speaker Notes:\n${s.speakerNotes}\n-->` : '',
         ];
         return lines.filter((l) => l !== undefined).join('\n');
       })
@@ -47,7 +46,17 @@ export function exportSlidesMarkdown(slides: SlideItem[], config: EventConfig): 
 
 export function exportSlidesStandaloneHtml(slides: SlideItem[], config: EventConfig): string {
   const visible = slides.filter((s) => !s.hidden);
-  const jsonSlides = JSON.stringify(visible).replace(/</g, '\\u003c');
+  const jsonSlides = JSON.stringify(
+    visible.map(({ title, titleJa, subtitle, subtitleJa, type, badge, bullets }) => ({
+      title,
+      titleJa,
+      subtitle,
+      subtitleJa,
+      type,
+      badge,
+      bullets,
+    })),
+  ).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head>

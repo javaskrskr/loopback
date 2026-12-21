@@ -5,3 +5,6 @@
 .vercel
 node_modules
 dist
+Reel/
+*.pdf
+*.pptx

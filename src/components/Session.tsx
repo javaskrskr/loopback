@@ -134,6 +134,17 @@ export function Questions({
               )}
             </div>
             <p>{s.sanitizedInput}</p>
+            <details>
+              <summary>
+                {s.guard.guard_action === 'allow' ? 'Checked' : 'Masked'} · {s.kind}
+              </summary>
+              <small>
+                {s.guard.model} · {s.guard.latencyMs} ms · PII{' '}
+                {Math.round(s.guard.has_pii_or_sensitive * 100)}% · Harassment{' '}
+                {Math.round(s.guard.is_hate_or_harassment * 100)}% · Injection{' '}
+                {Math.round(s.guard.is_prompt_injection * 100)}%
+              </small>
+            </details>
             {answer && (
               <details open={highlight === s.id}>
                 <summary>

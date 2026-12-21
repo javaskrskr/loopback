@@ -1,7 +1,7 @@
 import { Connect, PdfEditor, Viewer } from './components/Presentation';
-import { openDeck, type Deck } from './utils/pdf';
+import { openDeck, uploadDeck, type Deck } from './utils/pdf';
 import { examples, numberOf, pageId, pageConfig, type PageEdits, type StageState } from './utils/pages';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, LogOut, PackageOpen, X } from 'lucide-react';
 import rawSnapshot from './data/demo-snapshot.json';
 import type {
@@ -19,32 +19,38 @@ import {
   type HealthResponse,
   type RoomView,
   readRoom,
-  generateBuildBrief,
   generateMcAudio,
   generateStarterDemo,
   runAggregate,
   submitSignal,
 } from './utils/api';
+import { mergeAutomatic } from './utils/review';
 import { buildSlidesFromClusters } from './utils/slides';
 import { tryQuestion } from './utils/demo';
 import { CollectTab } from './components/CollectTab';
 import { TriageTab } from './components/TriageTab';
 import { SlidesTab } from './components/SlidesTab';
 import { BuildPackTab } from './components/BuildPackTab';
+import { Notes, Pack, Recovery, type Note } from './components/Audience';
+const Review = lazy(() => import('./components/Review').then((m) => ({ default: m.Review })));
+import { HostTools } from './components/HostTools';
+import { sessionId, postJson } from './utils/api';
 import { Agenda, Questions, Stage, type Edit } from './components/Session';
 
 const snapshot = rawSnapshot as unknown as DemoSnapshot;
-type View = 'ask' | 'host' | 'pack' | 'editor';
+type View = 'ask' | 'host' | 'pack' | 'editor' | 'notes' | 'review';
+const joinToken = location.hash.match(/^#join=([a-z0-9]{10})$/)?.[1] || '';
 const initialRole = location.hash === '#host' ? 'host' : 'ask';
 const localDeck = import.meta.env.DEV ? import.meta.env.VITE_LOCAL_DECK || '' : '';
 
 export default function App() {
   const [health, setHealth] = useState<HealthResponse>();
-  const [joining, setJoining] = useState(false);
-  const [code, setCode] = useState('');
+  const [recovered, recover] = useState<BuildBrief>();
+  const [joining, setJoining] = useState(!!joinToken);
+  const [code, setCode] = useState(joinToken);
   const [live, setLive] = useState<{ passcode: string; host: boolean }>();
   const [view, setView] = useState<View>(initialRole);
-  const host = view === 'host' || view === 'editor';
+  const host = view === 'host' || view === 'editor' || view === 'review';
   const mode = live ? 'live' : 'replay';
   const baseConfig = live && health ? health.eventConfig : snapshot.eventConfig;
   const passcode = live?.passcode || '';
@@ -74,16 +80,58 @@ export default function App() {
   const [edits, setEdits] = useState<PageEdits>({});
   const [opening, setOpening] = useState(false);
   const [qaEditor, setQaEditor] = useState(false);
+  const [agendaCard, setAgendaCard] = useState<RoomView['agendaCard']>();
   const [roomStage, setRoomStage] = useState<StageState | null>(null);
   const requestId = useRef(0);
   const syncVersion = useRef(0);
   const outbox = useRef(Promise.resolve());
   const activePage = pin || page;
+  const [topics, setTopics] = useState<Record<string, string>>({});
   const config = deck ? pageConfig(baseConfig, deck) : baseConfig;
+  if (deck && live) for (const t of config.talks) if (topics[t.id]) t.title = topics[t.id];
   const initialUrl =
     sessionStorage.getItem('loopback-pdf') ?? localStorage.getItem('loopback-drive') ?? localDeck;
 
+  const [pushId, push] = useState<string>();
+  const [insertion, insert] = useState<SlideItem>();
+  const [closed, close] = useState(false);
+  const notesKey = 'loopback-notes-' + mode + '-' + config.eventId + '-' + (live ? sessionId() : alias);
+  const [book, storeBook] = useState<Record<string, Note[]>>({});
+  const notes: Note[] = book[notesKey] || JSON.parse(localStorage.getItem(notesKey) || '[]');
+  function saveNotes(list: Note[]) {
+    storeBook({ ...book, [notesKey]: list });
+    localStorage.setItem(notesKey, JSON.stringify(list));
+  }
+  const track = (usage: UsageRecord) => setUsageLog((log) => [...log, usage]);
+  function openReview(id?: string, slide?: SlideItem) {
+    insert(slide);
+    push(id);
+    show('review');
+  }
+  async function finish() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = live
+        ? await postJson<any>('/api/review', { passcode, action: closed ? 'reopen' : 'finish-event' })
+        : { closed: !closed };
+      close(result.closed);
+      flash(
+        result.failed ? 'error' : 'info',
+        result.failed
+          ? 'Some pack jobs need attention.'
+          : result.closed
+            ? 'Event closed. Your deck is still private.'
+            : 'Questions reopened.',
+      );
+    } catch (e: any) {
+      flash('error', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   function resetReplay(source?: Deck) {
+    close(false);
     const cfg = source ? pageConfig(snapshot.eventConfig, source) : snapshot.eventConfig;
     const sample = source?.key.startsWith('audio-')
       ? Object.entries(examples).map(([p, text], i) =>
@@ -92,6 +140,7 @@ export default function App() {
             pageId(source, +p),
             i === 0 ? snapshot.eventConfig.demoAliases[0] : 'guest-' + p,
             cfg,
+            'sample-' + pageId(source, +p),
           ),
         )
       : [];
@@ -113,25 +162,26 @@ export default function App() {
       : snapshot.deck.slides;
     setSlides(currentSlides.current);
   }
-  function publish(next: StageState | null) {
+  function publish(next: StageState | null, agendaCard?: StageState['card']) {
     if (!live?.host) return;
     const seq = ++syncVersion.current;
     setRoomStage(next);
     outbox.current = outbox.current.then(async () => {
       if (seq !== syncVersion.current) return;
       try {
-        await readRoom(passcode, { action: 'present', stage: next });
+        await readRoom(passcode, { action: 'present', stage: next, agendaCard });
       } catch (e) {
         flash('error', 'Stage could not sync. Check the connection and try again.');
       }
     });
   }
-  async function connect(input: string | File, shared?: StageState) {
+  async function connect(input: string | File, shared?: StageState, restoring = false, slot?: string) {
     const seq = ++requestId.current;
     setOpening(true);
     setNotice(null);
     try {
-      const next = input ? await openDeck(input) : undefined;
+      const next = input ? await openDeck(input, passcode, shared?.slot || slot) : undefined;
+      if (next && live?.host && typeof input !== 'string') next.url = await uploadDeck(next, passcode);
       if (seq !== requestId.current) {
         next?.pdf.destroy();
         return;
@@ -156,9 +206,18 @@ export default function App() {
         if (next?.url && next.url !== localDeck) localStorage.setItem('loopback-drive', next.url);
         else localStorage.removeItem('loopback-drive');
         resetReplay(next);
-      } else if (!shared) {
+      } else if (!shared || restoring) {
         publish(
-          next ? { key: next.key, count: next.count, url: next.url, page: n, edits: nextEdits } : null,
+          next
+            ? {
+                key: next.key,
+                slot: next.slot,
+                count: next.count,
+                url: next.url,
+                page: n,
+                edits: nextEdits,
+              }
+            : null,
         );
         refreshDeck(aggregation, next ? pageConfig(baseConfig, next) : baseConfig, true);
         setPaused(false);
@@ -203,7 +262,14 @@ export default function App() {
     if (!deck || n < 1 || n > deck.count) return;
     setPage(n);
     setEdits(layers);
-    const state = { page: n, edits: layers, url: deck.url, key: deck.key, count: deck.count };
+    const state = {
+      page: n,
+      edits: layers,
+      url: deck.url,
+      slot: deck.slot,
+      key: deck.key,
+      count: deck.count,
+    };
     if (live) publish(state);
     else sessionStorage.setItem('loopback-pages-' + deck.key, JSON.stringify(state));
   }
@@ -242,8 +308,14 @@ export default function App() {
       event,
       Boolean(mcAudio),
     );
-    currentSlides.current = next;
-    if (!paused || force) setSlides(next);
+    const previous = currentSlides.current;
+    if (force) {
+      currentSlides.current = next;
+      setSlides(next);
+    } else if (!paused) {
+      currentSlides.current = next;
+      setSlides((old) => mergeAutomatic(previous, old, next));
+    }
   }
 
   function applyRoom(room: RoomView, first = false) {
@@ -254,8 +326,11 @@ export default function App() {
       updatedAt: room.updatedAt,
     };
     if (!room.host || first) setRoomStage(room.stage);
+    setAgendaCard(room.agendaCard);
+    setTopics(room.topics || {});
     setSubmissions(room.submissions);
     setPending(room.pending);
+    close(room.closed);
     setAggregation(result);
     if (room.host)
       refreshDeck(
@@ -312,7 +387,8 @@ export default function App() {
       setEdits({});
       setQaEditor(false);
       setLive({ passcode: code, host: room.host });
-      setAlias('builder-' + crypto.randomUUID().slice(0, 5));
+      setAlias(room.submissions[0]?.alias || 'builder-' + sessionId().slice(0, 5));
+      if (joinToken) window.history.replaceState(null, '', location.pathname);
       setJoining(false);
       setCode('');
       setBriefs([]);
@@ -332,6 +408,7 @@ export default function App() {
   }
 
   async function send(input: {
+    kind?: string;
     talkId: string;
     rawInput?: string;
     audioBase64?: string;
@@ -352,6 +429,7 @@ export default function App() {
       if (!live) {
         const demo = tryQuestion(input.rawInput || '', input.talkId, name, config);
         item = demo.item;
+        if (input.kind === 'idea' || input.kind === 'note') item.kind = input.kind;
         if (!demo.held) {
           const result = { ...aggregation, clusters: [demo.cluster, ...aggregation.clusters] };
           setAggregation(result);
@@ -460,7 +538,14 @@ export default function App() {
   }
   async function resume() {
     setUndoStack((prev) => [...prev.slice(-14), slides]);
-    setSlides(currentSlides.current);
+    const next = buildSlidesFromClusters(
+      aggregation.clusters,
+      aggregation.emergingThemes,
+      config,
+      Boolean(mcAudio),
+    );
+    setSlides(mergeAutomatic(currentSlides.current, slides, next));
+    currentSlides.current = next;
     setPaused(false);
   }
   async function handleAiEditSlides(instruction: string) {
@@ -535,25 +620,6 @@ export default function App() {
     }
   }
 
-  async function handleGenerateBrief(targetAlias: string) {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const { brief } = await generateBuildBrief({
-        passcode,
-        alias: targetAlias,
-        consent: true,
-      });
-      setBriefs((prev) => [brief, ...prev.filter((b) => b.alias !== brief.alias)]);
-      if (brief.usage) setUsageLog((prev) => [...prev, brief.usage]);
-      flash('info', `Generated Build Brief for @${targetAlias} · ${brief.usage.model}`);
-    } catch (err: any) {
-      flash('error', err.message || 'Build brief generation failed.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleGenerateStarterDemo(brief: BuildBrief) {
     setBusy(true);
     setNotice(null);
@@ -570,7 +636,7 @@ export default function App() {
   }
 
   const mine = submissions.filter(
-    (s) => s.alias === alias.trim() && s.guard.guard_action !== 'quarantine_host_only',
+    (s) => (live || s.alias === alias.trim()) && s.guard.guard_action !== 'quarantine_host_only',
   );
   const usage = live
     ? [...submissions.flatMap((s) => s.usage), ...aggregation.usage, ...usageLog]
@@ -610,7 +676,7 @@ export default function App() {
           <div className="entry">
             {!live ? (
               <>
-                <span className="demo">Demo</span>
+                <span className="demo">{deck ? 'PDF practice' : 'Replay'}</span>
                 <button
                   className="join"
                   onClick={() => {
@@ -637,6 +703,20 @@ export default function App() {
         </div>
       </header>
       <main className="wrap body">
+        {!host && (
+          <nav className="subnav" aria-label="Audience tools">
+            {(['ask', 'notes', 'pack'] as const).map((v, i) => (
+              <button key={v} disabled={busy} aria-pressed={view === v} onClick={() => show(v)}>
+                {['Ask', 'My Notes', 'My Build Pack'][i]}
+              </button>
+            ))}
+          </nav>
+        )}
+        {closed && (
+          <div className="feedback">
+            Event closed · Your notes, replies and Build Pack are still available.
+          </div>
+        )}
         {opening && (
           <p className="feedback" role="status">
             Opening presentation…
@@ -654,6 +734,30 @@ export default function App() {
             <button aria-label="Dismiss" onClick={() => setNotice(null)}>
               <X size={15} />
             </button>
+          </div>
+        )}
+        {recovered && (
+          <div className="scrim">
+            <section className="join-box" role="dialog" aria-label="Recovered Build Pack">
+              <button className="btn" onClick={() => recover(undefined)}>
+                Close private copy
+              </button>
+              <h2>Your saved Build Pack</h2>
+              {recovered.keyTakeaways.map((v, i) => (
+                <p key={i}>{v}</p>
+              ))}
+              <BuildPackTab
+                mode="replay"
+                alias={recovered.alias}
+                onAliasChange={() => {}}
+                config={config}
+                submissions={[]}
+                briefs={[recovered]}
+                busy={false}
+                onGenerateBrief={async () => {}}
+                onGenerateStarterDemo={async () => {}}
+              />
+            </section>
           </div>
         )}
         {joining && (
@@ -686,11 +790,32 @@ export default function App() {
                       onChange={(e) => setCode(e.target.value)}
                     />
                   </label>
-                  <small>Your code opens the right view. Only organizers use the host code.</small>
+                  <small>
+                    Your code determines your role. Questions may appear on stage. Raw text or audio goes
+                    to Gemini before masking. Loopback drops the recording after processing.{' '}
+                    {health.managed ? 'Google stores managed agent requests.' : ''}
+                  </small>
+                  <details>
+                    <summary>Privacy & recovery</summary>
+                    <small>
+                      QR codes last 4 hours. Inbox and room uploads expire after 24 hours of storage.
+                      Packs and revisions last up to 7 days in Redis. Memory rooms reset on restart.
+                      Private notes stay in this browser until deleted. Verification addresses expire in
+                      24 hours. Delivery records last up to 7 days. Provider retention is separate. Save
+                      your private recovery code in My Notes.
+                    </small>
+                  </details>
 
                   <button className="btn btn-primary" disabled={busy}>
                     Join room <ArrowRight size={16} />
                   </button>
+                  <Recovery
+                    recover={(v) => {
+                      recover(v);
+                      setJoining(false);
+                      setCode('');
+                    }}
+                  />
                 </>
               ) : (
                 <p>This site is in demo mode. Ask the organizer for the live event link.</p>
@@ -699,16 +824,65 @@ export default function App() {
             </form>
           </div>
         )}
+        {view === 'notes' && (
+          <div className="notebook-wrap">
+            <Notes
+              {...{ notes, busy, closed }}
+              save={saveNotes}
+              live={!!live}
+              jump={(id) => {
+                show('ask');
+                if (deck) jump(id);
+                else setTalkId(id);
+              }}
+              share={(n) =>
+                send({
+                  talkId: n.talkId || (deck ? pageId(deck, activePage) : talkId),
+                  rawInput: n.text,
+                  kind: n.type,
+                })
+              }
+            />
+            <Questions
+              jump={
+                deck
+                  ? (id) => {
+                      show('ask');
+                      jump(id);
+                    }
+                  : undefined
+              }
+              items={mine}
+              clusters={aggregation.clusters}
+              {...{ config, edit, highlight }}
+            />
+          </div>
+        )}
         {view === 'ask' && !opening && (
           <div className="columns">
             <div>
               <CollectTab
-                {...{ config, mode, alias, setTalkId, busy }}
+                {...{ config, mode, alias, setTalkId, busy, closed }}
+                onPrivate={(text, type) => {
+                  const id = deck ? pageId(deck, activePage) : talkId;
+                  saveNotes([
+                    {
+                      id: crypto.randomUUID(),
+                      text,
+                      type,
+                      talkId: id,
+                      label: config.talks.find((t) => t.id === id)?.badge || config.title,
+                    },
+                    ...notes,
+                  ]);
+                  setPin(0);
+                  flash('info', 'Saved privately in My Notes.');
+                }}
                 onDraft={live && deck && !pin ? () => setPin(page) : undefined}
                 talkId={deck ? pageId(deck, activePage) : talkId}
                 deckPage={deck ? activePage : undefined}
                 onAliasChange={setAlias}
-                onSubmitText={(talkId, rawInput) => send({ talkId, rawInput })}
+                onSubmitText={(talkId, rawInput, kind) => send({ talkId, rawInput, kind })}
                 onSubmitAudio={async (talkId, audioBase64, audioMimeType) => {
                   await send({ talkId, audioBase64, audioMimeType });
                 }}
@@ -719,7 +893,7 @@ export default function App() {
                 clusters={aggregation.clusters}
                 {...{ config, edit, highlight }}
               />
-              {(!deck || live) && (
+              {!deck && (
                 <button className="pack-link" onClick={() => show('pack')}>
                   <PackageOpen size={22} />
                   <span>
@@ -733,18 +907,30 @@ export default function App() {
               <Viewer
                 {...{ deck, edits, slides, host }}
                 page={activePage}
+                card={live && !pin ? roomStage?.card : undefined}
                 talks={config.talks}
                 go={setPin}
                 follow={pin ? () => setPin(0) : undefined}
               />
             ) : (
-              <Agenda
-                {...{ config, talkId }}
-                choose={(id) => {
-                  setTalkId(talkId === id ? '' : id);
-                  document.querySelector('textarea')?.focus();
-                }}
-              />
+              <div>
+                {live && agendaCard && (
+                  <section className="card">
+                    <small>On stage · {agendaCard.label}</small>
+                    <h2>{agendaCard.title}</h2>
+                    {agendaCard.bullets.map((v, i) => (
+                      <p key={i}>{v}</p>
+                    ))}
+                  </section>
+                )}
+                <Agenda
+                  {...{ config, talkId }}
+                  choose={(id) => {
+                    setTalkId(talkId === id ? '' : id);
+                    document.querySelector('textarea')?.focus();
+                  }}
+                />
+              </div>
             )}
           </div>
         )}
@@ -754,7 +940,16 @@ export default function App() {
               <div className="eyebrow">
                 Host <span>主催者</span> · {config.title}
               </div>
-              <h1>Room questions</h1>
+              <div className="between host-title">
+                <h1>Room questions</h1>
+                <button
+                  className="btn btn-primary"
+                  disabled={opening || busy}
+                  onClick={() => openReview()}
+                >
+                  Finish presentation <ArrowRight size={16} />
+                </button>
+              </div>
               <p className="quiet intro">
                 {pending
                   ? 'Grouping new questions…'
@@ -765,6 +960,7 @@ export default function App() {
                       : 'Similar questions are grouped automatically. Change a destination or reply when needed.'}
               </p>
               <TriageTab
+                push={openReview}
                 jump={deck ? jump : undefined}
                 current={deck ? pageId(deck, page) : undefined}
                 key={deck?.key || 'base'}
@@ -777,6 +973,19 @@ export default function App() {
               {deck ? (
                 <Viewer
                   {...{ deck, edits, slides, page, host }}
+                  presentCard={(card) => {
+                    if (live)
+                      publish({
+                        key: deck.key,
+                        slot: deck.slot,
+                        count: deck.count,
+                        url: deck.url,
+                        page,
+                        edits,
+                        card,
+                      });
+                  }}
+                  auto={!paused}
                   talks={config.talks}
                   go={updateSource}
                   edit={() => {
@@ -787,13 +996,21 @@ export default function App() {
               ) : (
                 <Stage slides={slides} editDeck={() => show('editor')} />
               )}
+              <HostTools
+                talks={baseConfig.talks}
+                restore={(s) => connect(s.url, s, true)}
+                key={deck?.key || 'room'}
+                {...{ deck, page, passcode }}
+                onUsage={track}
+              />
               <Connect
                 key={original + (deck?.key || '')}
                 loading={opening}
                 initial={original || (!live ? deck?.url : '')}
                 live={!!live}
                 active={!!deck}
-                connect={(v) => connect(v)}
+                talks={baseConfig.talks}
+                connect={(v, slot) => connect(v, undefined, false, slot)}
               />
               <div className="between sync">
                 <span>
@@ -806,7 +1023,7 @@ export default function App() {
               </div>
               <details className="settings">
                 <summary>
-                  Room activity <ChevronDown size={14} />
+                  Behind the scenes · Room activity <ChevronDown size={14} />
                 </summary>
                 <p>
                   {submissions.length} received · {blocked} held ·{' '}
@@ -826,11 +1043,25 @@ export default function App() {
                 )}
                 {live && (
                   <p>
+                    {health?.room} · {health?.tasks ? 'Cloud Tasks configured' : 'Browser sync'} ·{' '}
+                    {health?.email ? 'Email configured' : 'Download only'}
+                    <br />
                     {health?.managed
                       ? 'Managed agent enabled · Google stores agent requests'
                       : 'Direct Gemini model calls'}
                   </p>
                 )}
+                <details>
+                  <summary>Model calls · {usage.length}</summary>
+                  {usage.map((u, i) => (
+                    <p key={i}>
+                      {u.stage} · {u.model} · {u.latencyMs} ms
+                      <br />
+                      In {u.inputTokens} · Out {u.outputTokens} · Thinking {u.thoughtTokens} · ≈ $
+                      {u.estimatedUsd.toFixed(5)}
+                    </p>
+                  ))}
+                </details>
                 {submissions
                   .filter((s) => s.guard.guard_action !== 'quarantine_host_only')
                   .map((s) => (
@@ -850,8 +1081,8 @@ export default function App() {
             </div>
           </div>
         )}
-        {(view === 'pack' || view === 'editor') && (
-          <button className="link back" onClick={() => show(host ? 'host' : 'ask')}>
+        {(view === 'review' || view === 'editor') && (
+          <button className="link back" onClick={() => show('host')}>
             <ArrowLeft size={16} /> {host ? 'Host room' : 'My questions'}
           </button>
         )}
@@ -859,17 +1090,69 @@ export default function App() {
           <p className="feedback">Google stores managed agent requests for build packs.</p>
         )}
         {view === 'pack' && (
-          <BuildPackTab
-            {...{ config, mode, alias, submissions, briefs, busy }}
+          <Pack
+            {...{ config, passcode, alias, mine, briefs, setBriefs, busy, closed, notes }}
+            key={mode + config.eventId}
+            onBusy={setBusy}
+            email={!!health?.email}
+            topic={
+              config.talks.find((t) => t.id === (deck ? pageId(deck, activePage) : talkId))?.title ||
+              config.title
+            }
             onAliasChange={setAlias}
-            onGenerateBrief={handleGenerateBrief}
+            clusters={aggregation.clusters}
             onGenerateStarterDemo={handleGenerateStarterDemo}
           />
+        )}
+        {view === 'review' && (
+          <Suspense fallback={<p>Opening review…</p>}>
+            <Review
+              insertion={insertion}
+              slides={slides}
+              rewrite={live ? rewriteLayer : undefined}
+              reply={(ids, value) => edit(ids, 'reply', value)}
+              key={(deck?.key || config.eventId) + mode}
+              {...{ config, deck, edits, page, submissions, passcode, pending, pushId, closed, finish }}
+              onUsage={track}
+              clusters={aggregation.clusters}
+              onPresent={(frame, layers) => {
+                if (!deck) {
+                  if (live && frame.slide)
+                    publish(null, {
+                      label: frame.slide.badge,
+                      title: frame.slide.title,
+                      bullets: frame.slide.bullets,
+                    });
+                  return;
+                }
+                setPage(frame.page);
+                if (live)
+                  publish({
+                    key: deck.key,
+                    slot: deck.slot,
+                    count: deck.count,
+                    url: deck.url,
+                    page: frame.page,
+                    edits: layers,
+                    card: frame.slide
+                      ? {
+                          label: frame.slide.badge,
+                          title: frame.slide.title,
+                          bullets: frame.slide.bullets,
+                        }
+                      : undefined,
+                  });
+              }}
+            />
+          </Suspense>
         )}
         {view === 'editor' && (
           <>
             <div className="between editor-heading">
               <h1>Slide editor</h1>
+              <button className="btn" onClick={() => openReview()}>
+                Review combined deck
+              </button>
               {deck ? (
                 <button className="link" onClick={() => setQaEditor(!qaEditor)}>
                   {qaEditor ? 'Edit original slides' : 'Edit generated Q&A'}
@@ -894,6 +1177,7 @@ export default function App() {
               />
             ) : (
               <SlidesTab
+                insert={deck ? (s) => openReview(undefined, s) : undefined}
                 {...{ config, mode, slides, busy, mcAudio, lastAiSummary }}
                 initialTalk={deck ? pageId(deck, page) : undefined}
                 onChangeSlides={updateSlidesWithUndo}

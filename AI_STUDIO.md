@@ -24,8 +24,13 @@ Check for `ok: true` in the model probes. Decision 2 should show typed answers a
 | Automatic grouping or host regroup | `POST /api/room` action `sync` or `POST /api/aggregate` | Hydrogen clusters approved notes. Decision 2 routes each cluster and scores demand and build potential. |
 | Stage updates | `src/utils/slides.ts` | The host page rebuilds the deck from new clusters and replies. No extra model call. |
 | Apply AI Edit | `POST /api/slides`, action `ai-edit` | A model or managed agent returns edited JSON. Undo keeps a local previous copy. |
-| Consent & generate my brief | `POST /api/build-pack`, action `brief` | Uses the current alias's approved notes and matching published answers. |
+| Consent & generate my brief | `POST /api/build-pack`, action `brief` | Checks the session, approved sources, selected private notes and related replies. |
 | Generate Runnable Starter Demo | Same route, action `starter-demo` | Generates a script and README on request. Loopback never runs the generated code. |
+| Read slide | `POST /api/review`, action `context` | Authorized image → Gemini → editable cached title and summary |
+| Finish presentation | `POST /api/review`, actions `history`, `suggest` and `save` | Source-checked questions and an optional managed proposal. Save verifies the revision number. |
+| Finish event | `POST /api/review`, action `finish-event` | Closes new submissions and processes opted-in requests. |
+| Schedule and retrieve | `POST /api/build-pack`, actions `schedule`, `cancel`, `read`, `recover`, `erase` | Owner-scoped exports and status |
+| Email | `POST /api/build-pack`, actions `request-code`, `verify`, `email` | Address challenge and consent, followed by signed delivery events on the Node backend |
 | Generate MC Audio | `POST /api/tts` | Flash TTS synthesizes the wrap-up on the takeaway slide. |
 
 ### Decisions API
@@ -92,7 +97,7 @@ Agent access errors 403/404 fall back to a direct model. Other failures such as 
 
 ## 3. Publish from AI Studio
 
-**Use this route once your project files are in a GitHub repository.** Uncommitted local files do not appear in a GitHub import. If you want to keep the code local, skip to the next section.
+**Use this route once the desired revision is on GitHub.** Uncommitted local files do not appear in a GitHub import. If you want to keep the code local, skip to the next section.
 
 1. In [AI Studio Build](https://aistudio.google.com/apps), choose **Web** and use **+ → Import from GitHub**. Select the repository and branch containing `src/`, `server/`, `api/`, `public/`, the lockfile and `event.config.json`. Check the **Code** tab. [Build mode documentation](https://aistudio.google.com/docs/aistudio-build-mode) covers import and sync.
 2. Use this prompt if AI Studio asks how to run the imported app.
@@ -105,7 +110,7 @@ Agent access errors 403/404 fall back to a direct model. Other failures such as 
 | --- | --- |
 | `GEMINI_API_KEY` | Key for the intended project |
 | `HOST_PASSCODE` | Long random private host code, different from the demo and attendee codes |
-| `EVENT_PASSCODE` | Separate temporary code to give attendees. Without one only the host can join |
+| `EVENT_PASSCODE` | Separate attendee code. The host can also create a temporary QR invite |
 | `LOOPBACK_MANAGED` | Optional. Set to `true` only after reviewing storage and testing access |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Optional for one Node process. Use both for a shared room across instances and restarts |
 
@@ -114,11 +119,12 @@ Agent access errors 403/404 fall back to a direct model. Other failures such as 
 1. Open **Host → Connect a Google Drive PDF**. Paste a Drive file link and choose **Connect**. The file must be downloadable without sign-in, at most 24 MB and 200 pages. The preview remembers the link in this browser. **Open local PDF** stays on this device and works in rehearsal only. The app never changes Drive permissions.
 2. For a live event join with the host code, then choose **Share with room** to send the link, current page and captions to joined attendees. Check permission to show the entire file first. An optional server variable `ORIGINAL_DECK_URL` prefills the host field. Sharing remains an explicit host action. New guests follow the current page automatically. Ask from another tab using the guest code and verify the slide label.
 3. PDF.js renders the pages. The server downloads a Drive PDF in memory and reuses a recent copy for up to five minutes. Live room storage keeps the shared link, page number and edits with the event overrides. **Disconnect** stops sharing through the room. It cannot revoke previously viewed links. Never commit the PDF, credentials or link.
-4. The collector and aggregator receive the slide ID and a topic label for recognized audio pages. The PDF bytes and embedded text are excluded from prompts. The agent in the PDF editor receives the selected caption, topic and instruction. Check its result before presenting. In live mode, caption changes sync to guests. **Edit generated Q&A** retains the full structured agent editor.
+4. The collector and aggregator receive the slide ID and a topic label for recognized audio pages. No page image goes to Gemini by default. In **Room setup & slide analysis**, check permission, then use **Read slide** for a one-page check before running the entire deck. This sends rendered images to Gemini and stores the resulting topics and summaries. Corrections affect future requests. A manual topic avoids sending any image. The agent in the PDF editor receives the selected caption, topic and instruction. Check its result before presenting. In live mode, caption changes sync to guests. **Edit generated Q&A** retains the full structured agent editor.
 
 
-4. Check preview, including **Join live** if configured. Use a synthetic question. Confirm that the attendee sees Ask a question and My build pack, while the host sees Room questions and Stage screen. Test mic access on the HTTPS deployment. Dictation uses the browser's speech recognition where available.
-5. Click **Publish** at the upper right. Review the project, tier and URL, then confirm **Publish your app** if ready to make it public. [Google's publishing guide](https://aistudio.google.com/docs/aistudio-deploying) describes Cloud Run hosting and Starter Tier limits. A hosting allowance does not guarantee Gemini quota.
+5. In Live, **Upload PDF & share with room** stores a separate copy in the event backend for up to 24 hours. Use this for an authorized file without changing Drive access. Choose a talk slot first if reusing a PDF. Only a host can upload. Guests can download the file while it is on stage. **Switch presentation** returns to previously shared files. For rehearsal use **Open local PDF**.
+6. Check preview, including **Join live** if configured. Use a synthetic question. Confirm that the attendee sees Ask a question and My build pack, while the host sees Room questions and Stage screen. Test mic access on the HTTPS deployment. Dictation uses the browser's speech recognition where available.
+7. Click **Publish** at the upper right. Review the project, tier and URL, then confirm **Publish your app** if ready to make it public. [Google's publishing guide](https://aistudio.google.com/docs/aistudio-deploying) describes Cloud Run hosting and Starter Tier limits. A hosting allowance does not guarantee Gemini quota.
 6. Open the published URL followed by `/api/health`. Expect JSON with `ok: true`. For live, look for `liveConfigured: true`. Test separate guest and host tabs again on that URL. Leave the tabs open. The host queue and stage update automatically.
 
 ## 4. Deploy directly from the local folder without GitHub
@@ -136,8 +142,36 @@ Inspect the upload list before deploying. The included `.gcloudignore` excludes 
 
 ## 5. Run a small event safely
 
-- Use **Replay** for an unrestricted public demo. Live is a small-event MVP. Anyone who knows the attendee code can trigger paid calls. Use strong temporary codes, restrict access, set appropriate project limits and add rate limiting before broad distribution. The app has no individual sign-in or hard spending cap.
+- Use **Replay** for an unrestricted public demo. Live is a small-event MVP. Anyone who knows the attendee code can trigger paid calls. Use strong temporary codes, restrict access, set appropriate project limits and enforce identity at the edge before broad distribution. Per-session and event request limits are built in. Random browser sessions do not prevent deliberate abuse. The app has no individual sign-in or hard spending cap.
 - The collector and guard receive original text or audio-derived text before masking. Explain that to attendees. Avoid private content. Moderation is fallible. Review slides before presenting them. Keep the host inbox off the projector.
 - The server holds up to 200 submissions. Memory mode loses them on restart, scale-to-zero or instance changes. For a real event, use [Upstash Redis REST](https://upstash.com/docs/redis/features/restapi) with an HTTPS endpoint and a write-capable token. Vercel live mode requires both. Redis inbox, recap and edit keys each expire 24 hours after the last write to that key. Use a new event ID for each meetup. Quarantine text is available to hosts only in live mode.
-- Draft slide edits, unfinished host replies, generated briefs and attendee session IDs stay in the page. Export before leaving live mode or reloading. Saved replies and destinations apply across sessions automatically. Generated Q&A edits stay on the host device. Shared PDF positions and overlays sync to the room.
+- Unsaved drafts stay in the page. **Update deck** saves up to ten live revisions per source. A deck revision contains the selections, authored pages and overlays. Reopening the original file with the same talk slot restores access. Pack records include up to two previous versions. Use **Copy private recovery code** to retain access beyond the tab. Keep this bearer secret out of slides, email and logs.
 - If health returns HTML, the host is serving only the static frontend. Use `npm start` after building, or deploy the root project to Vercel. If live stays disabled, check the server settings, distinct codes and Redis pair. For 429 responses, use Replay while checking [quota and rate limits](https://aistudio.google.com/docs/rate-limits).
+
+## Production services
+
+### Check the right build first
+
+A local edit does not update an imported Studio app. Before entering secrets check the Code tab for `server/workflow.ts` and `src/components/Review.tsx`. The preview should show **Ask · My Notes · My Build Pack** with a PDF attached, plus **Finish presentation** in the host room. Use a private import of the desired revision. Import and publication are separate actions. The editor chat does not grant the running server Gemini access.
+
+For the smallest live rehearsal set `GEMINI_API_KEY`, distinct private codes and the Redis pair in the server environment. Set `LOOPBACK_MANAGED=true` for managed review, packs and starters. Restart. Verify `/api/health` returns `liveConfigured`, `managed`, `room`, `tasks` and `email`. These flags describe configuration. Use a synthetic question to check access. The host's **Behind the scenes** lists actual models, tokens, timing and cost estimates for the current session. The event limit `LOOPBACK_REQUEST_LIMIT` defaults to 450 metered actions per hour. A single action may use several model requests. The limit is not a billing cap.
+
+Try the following once with test data. Join as host, upload an authorized PDF, choose **Read slide**, then scan the temporary invite on another device. Ask a question. Check the destination and authorize a pack after the event. On the host side open **Finish presentation**, inspect the proposal, accept or discard it, then choose **Q&A + explanation**. **Update deck** saves a private version. **Also reply to askers** updates the attendee view. **Present to room** shares rendered content. **Finish event** starts scheduled generation. Check the attendee's status and private recovery before inviting a real audience.
+
+### Cloud Tasks and the worker
+
+1. Deploy the same Node backend on Cloud Run with shared Redis and the same event ID, model settings and email configuration on both services. Choose an HTTPS worker origin without a trailing slash. Use the [Google HTTP task guide](https://docs.cloud.google.com/tasks/docs/creating-http-target-tasks) to create a queue and dedicated invoker service account. Grant the producer permission to enqueue in that queue and act as that account. Grant the invoker access to the worker. The producer uses Application Default Credentials.
+2. Set `LOOPBACK_QUEUE=projects/PROJECT/locations/REGION/queues/QUEUE`, `LOOPBACK_WORKER=https://WORKER_HOST` and `LOOPBACK_INVOKER=SERVICE_ACCOUNT_EMAIL` on both services. The producer enqueues a random ID. The worker checks the Google ID token audience and verified service account at `POST /api/worker`. Confirm unauthorized requests get 403. Test the chosen ingress and authentication configuration with a synthetic task before relying on unattended delivery.
+3. Verify the queue drains with the browser closed. Check failed jobs in Cloud Tasks. An interrupted generation lease can be retried after five minutes. A completed or cancelled plan is skipped. A failed generation can be requested again from the attendee view. Without these settings, polling handles grouping and the finish request handles scheduled packs synchronously. Long requests may time out. Use the Node deployment for the worker and receipts. The bundled Vercel wrappers cover the interactive APIs.
+
+### Resend and recovery
+
+Use a verified sender. Configure `RESEND_API_KEY` and `LOOPBACK_FROM` on the server. Register the Node URL ending in `/api/receipt` for delivered, bounced and failed events. Set `RESEND_WEBHOOK_SECRET` to enable [signature verification](https://resend.com/docs/webhooks/verify-webhooks-requests). Without receipts, provider acceptance cannot establish delivery.
+
+Use a consenting test address. **Send verification code** sends a real message. Enter the six digits within ten minutes. Verification lasts 24 hours. Choose **Send this pack now** or opt into email *before* scheduling. A content download needs no address. The delivery record and [provider idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys) are tied to the event, session and pack. Check unconfirmed provider results before retrying. An accepted message cannot be recalled. The current message includes the brief and prompt. Review it before sending.
+
+The shared inbox, presentation file and pending selections have separate 24-hour lifetimes. Invite codes expire after four hours. Pack, revision, page context and delivery records use a seven-day expiration after writes. A later write can extend a record. The server does not save raw microphone recordings. Private notes remain on the device unless shared or explicitly included. **Delete my saved pack** clears the current pack, its embedded history and the verification record and cancels pending consent. It cannot remove downloaded copies, delivered emails or provider records. Check each provider's retention policy independently.
+
+### Verification boundary
+
+The local workflow smoke used a synthetic chart and question with real Google services. It verified image analysis, moderation, routing, managed review and an opt-in brief and starter. Run `node --env-file=.env scripts/smoke-workflow.mjs` only when paid requests and agent storage are appropriate. This script disables Redis, mail and task dispatch internally. Queue delivery and real email require separate tests in the intended environment. The offline tests use mocked transport. The existing public recording remains unchanged.

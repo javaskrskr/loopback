@@ -64,6 +64,7 @@ export function buildSlidesFromClusters(
     slides.push({
       id: 'slide-instant-answers',
       type: 'answers',
+      hidden: true,
       badge: 'INSTANT ANSWERS',
       title: 'Quick Answers & Speaker Follow-ups',
       titleJa: '即答カード＆登壇者フォローアップ',
@@ -123,7 +124,10 @@ export function buildSlidesFromClusters(
     titleJa: '今夜の学びを週末デモにしよう',
     subtitle: 'Opt in on the Build Pack tab to generate your personalized starter brief.',
     bullets: [
-      ...clusters.slice(0, 3).map((c) => c.hostReply || c.aiInstantAnswer || c.summary),
+      ...clusters
+        .filter((c) => c.decision.route === 'stage_qa')
+        .slice(0, 3)
+        .map((c) => c.hostReply || c.aiInstantAnswer || c.summary),
       ...(!clusters.length
         ? ['Ask a question in English or Japanese.', '日本語でも英語でも質問できます。']
         : []),

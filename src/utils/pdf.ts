@@ -2,24 +2,40 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { Source, Layer, PageEdits } from './pages';
 import { driveId } from './pages';
 export type Deck = Source & { pdf: PDFDocumentProxy; url: string; bytes: Uint8Array };
-async function drive(url: string) {
+import { postJson } from './api';
+export async function uploadDeck(deck: Deck, passcode: string) {
+  const size = 2 * 1024 * 1024;
+  const total = Math.ceil(deck.bytes.length / size);
+  const { url } = await postJson<{ url: string }>('/api/deck', {
+    passcode,
+    action: 'begin',
+    consent: true,
+    total,
+  });
+  for (let index = 0; index < total; index++) {
+    const part = deck.bytes.subarray(index * size, (index + 1) * size);
+    let str = '';
+    for (let i = 0; i < part.length; i += 32768)
+      str += String.fromCharCode(...part.subarray(i, i + 32768));
+    await postJson('/api/deck', { passcode, action: 'upload', url, index, data: btoa(str) });
+  }
+  return url;
+}
+async function drive(url: string, passcode: string) {
   const id = driveId(url);
-  if (!id) throw Error('Use a Google Drive PDF link.');
+  const privateRoom = url.startsWith('room:');
+  if (!id && !privateRoom) throw Error('Use a Google Drive PDF link.');
   const bytes: Uint8Array[] = [];
   let total = 1,
     hash = '';
   for (let index = 0; index < total; index++) {
-    const res = await fetch('/api/deck', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, index }),
-    });
-    if (!res.ok)
-      throw Error('Drive could not open the PDF. Check download access or open a local copy.');
-    const part = await res.json();
-    if (index && hash !== part.digest) throw Error('PDF changed. Please reconnect.');
+    const part: { digest?: string; total: number; data: string } = await postJson(
+      '/api/deck',
+      privateRoom ? { passcode, action: 'download', url, index } : { id, index },
+    );
+    if (!privateRoom && index && hash !== part.digest) throw Error('PDF changed. Please reconnect.');
     total = part.total;
-    hash = part.digest;
+    hash = part.digest || '';
     bytes.push(Uint8Array.from(atob(part.data), (c) => c.charCodeAt(0)));
   }
   const merged = new Uint8Array(bytes.reduce((sum, b) => sum + b.length, 0));
@@ -30,17 +46,21 @@ async function drive(url: string) {
   }
   return merged;
 }
-export async function openDeck(input: string | File): Promise<Deck> {
+export async function openDeck(input: string | File, passcode = '', slot?: string): Promise<Deck> {
   const local = typeof input !== 'string';
   if (local && input.size > 24 * 1024 * 1024) throw Error('Choose a PDF under 24 MB.');
   const [lib, worker, bytes] = await Promise.all([
     import('pdfjs-dist'),
     import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-    local ? input.arrayBuffer().then((b) => new Uint8Array(b)) : drive(input),
+    local ? input.arrayBuffer().then((b) => new Uint8Array(b)) : drive(input, passcode),
   ]);
   lib.GlobalWorkerOptions.workerSrc = worker.default;
+  const salt = new TextEncoder().encode(slot || '');
+  const identity = new Uint8Array(bytes.length + salt.length);
+  identity.set(bytes);
+  identity.set(salt, bytes.length);
   const hash = Array.from(
-    new Uint8Array(await crypto.subtle.digest('SHA-256', bytes.slice())).slice(0, 8),
+    new Uint8Array(await crypto.subtle.digest('SHA-256', identity)).slice(0, 8),
     (x) => x.toString(16).padStart(2, '0'),
   ).join('');
   const pdf = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false, verbosity: 0 })
@@ -57,8 +77,13 @@ export async function openDeck(input: string | File): Promise<Deck> {
     pdf,
     bytes,
     count: pdf.numPages,
+    slot: slot || undefined,
     key: (audio ? 'audio-' : 'pdf-') + hash,
-    url: local ? '' : 'https://drive.google.com/file/d/' + driveId(input) + '/view',
+    url: local
+      ? ''
+      : input.startsWith('room:')
+        ? input
+        : 'https://drive.google.com/file/d/' + driveId(input) + '/view',
   };
 }
 export async function renderPage(pdf: PDFDocumentProxy, n: number, width: number) {

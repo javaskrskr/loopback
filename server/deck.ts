@@ -1,3 +1,4 @@
+import { privateFile } from './files.ts';
 import { driveId, type StageState } from '../src/utils/pages.ts';
 import { createHash } from 'node:crypto';
 const maxBytes = 24 * 1024 * 1024;
@@ -56,14 +57,20 @@ export function validStage(s: StageState) {
   if (
     !s ||
     typeof s.url !== 'string' ||
-    s.url !== 'https://drive.google.com/file/d/' + driveId(s.url) + '/view' ||
-    !driveId(s.url) ||
+    (!privateFile(s.url) &&
+      (s.url !== 'https://drive.google.com/file/d/' + driveId(s.url) + '/view' || !driveId(s.url))) ||
     typeof s.key !== 'string' ||
     !/^(audio|pdf)-[a-f0-9]{16}$/.test(s.key)
   )
     return false;
   const page = (n: number) => Number.isInteger(n) && n >= 1 && n <= s.count;
   if (
+    (s.card !== undefined &&
+      (!s.card ||
+        typeof s.card.title !== 'string' ||
+        typeof s.card.label !== 'string' ||
+        !Array.isArray(s.card.bullets) ||
+        !s.card.bullets.every((b) => typeof b === 'string'))) ||
     !page(s.count) ||
     s.count > 200 ||
     (s.key.startsWith('audio-') && s.count !== 31) ||

@@ -3,6 +3,8 @@ import { ArrowUp, ChevronDown, Mic, Square, Loader2 } from 'lucide-react';
 import type { EventConfig } from '../types';
 
 interface CollectTabProps {
+  onPrivate: (text: string, kind: 'idea' | 'note') => void;
+  closed: boolean;
   onDraft?: () => void;
   deckPage?: number;
   config: EventConfig;
@@ -12,11 +14,13 @@ interface CollectTabProps {
   talkId: string;
   setTalkId: (id: string) => void;
   busy: boolean;
-  onSubmitText: (talkId: string, text: string) => Promise<boolean>;
+  onSubmitText: (talkId: string, text: string, kind?: string) => Promise<boolean>;
   onSubmitAudio: (talkId: string, audioBase64: string, mimeType: string) => Promise<void>;
 }
 
 export function CollectTab({
+  onPrivate,
+  closed,
   onDraft,
   deckPage,
   config,
@@ -29,7 +33,13 @@ export function CollectTab({
   onSubmitText,
   onSubmitAudio,
 }: CollectTabProps) {
-  const [text, setText] = useState('');
+  const [kind, choose] = useState('question');
+  const [privateMode, setPrivate] = useState(closed);
+  const privateOnly = privateMode || closed;
+  const [drafts, saveDrafts] = useState<Record<string, string>>({});
+  const field = closed && kind === 'question' ? 'note' : kind;
+  const text = drafts[field] || '';
+  const setText = (value: string) => saveDrafts((prev) => ({ ...prev, [field]: value }));
   const [recording, setRecording] = useState(false);
   const [micError, setMicError] = useState('');
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -39,7 +49,12 @@ export function CollectTab({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim() || busy || recording) return;
-    if (await onSubmitText(talkId, text.trim())) setText('');
+    if (privateOnly) {
+      onPrivate(text.trim(), kind === 'idea' ? 'idea' : 'note');
+      setText('');
+      return;
+    }
+    if (await onSubmitText(talkId, text.trim(), kind === 'question' ? undefined : kind)) setText('');
   }
 
   useEffect(() => {
@@ -111,12 +126,31 @@ export function CollectTab({
         Audience <span>参加者</span>
         <span className="compact-title">{config.title}</span>
       </div>
-      <h1>Ask a question</h1>
+      <h1>{privateOnly ? 'Save a thought' : 'Ask a question'}</h1>
       <p className="quiet intro">
-        {deckPage
-          ? 'Ask in English or Japanese. Your question stays with this slide.'
-          : 'Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.'}
+        {privateOnly
+          ? 'Only you can see this on this device. You can opt in to using it later.'
+          : deckPage
+            ? 'Ask in English or Japanese. Your question stays with this slide.'
+            : 'Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.'}
       </p>
+      <div className="row categories">
+        {['question', 'note', 'idea'].map((k, i) => (
+          <button
+            key={k}
+            disabled={recording || (closed && i === 0)}
+            aria-pressed={
+              i === 0 ? !privateOnly : privateOnly && (i === 1 ? kind !== 'idea' : kind === 'idea')
+            }
+            onClick={() => {
+              choose(k);
+              setPrivate(i !== 0);
+            }}
+          >
+            {['Question', 'Private note', 'Idea'][i]}
+          </button>
+        ))}
+      </div>
       <form className="composer" onSubmit={handleSubmit}>
         {deckPage ? (
           <div className="pdf-topic">
@@ -156,9 +190,11 @@ export function CollectTab({
           placeholder={
             recording
               ? 'Listening…'
-              : deckPage
-                ? 'Ask about ' + selected?.title + '…'
-                : 'What are you curious about?'
+              : privateOnly
+                ? 'Write something to remember…'
+                : deckPage
+                  ? 'Ask about ' + selected?.title + '…'
+                  : 'What are you curious about?'
           }
           rows={3}
         />
@@ -176,7 +212,7 @@ export function CollectTab({
             />
           </label>
           <div className="row">
-            {mode === 'live' && (
+            {mode === 'live' && !privateOnly && (
               <button
                 type="button"
                 className="btn mic"
@@ -199,7 +235,7 @@ export function CollectTab({
                   <Loader2 className="spin" size={17} />
                 ) : (
                   <>
-                    Send <ArrowUp size={18} />
+                    {privateOnly ? 'Save privately' : 'Send'} <ArrowUp size={18} />
                   </>
                 )}
               </button>
@@ -207,11 +243,42 @@ export function CollectTab({
           </div>
         </div>
       </form>
+      {!privateOnly && (
+        <details className="settings quick">
+          <summary>Quick samples & alias</summary>
+          <div className="row">
+            {[
+              'How would you test this in production?',
+              '日本語ではどう使えますか？',
+              'How do I compare latency? 遅延の目安は？',
+            ].map((s) => (
+              <button
+                key={s}
+                onClick={() => {
+                  onDraft?.();
+                  setText(s);
+                }}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+          <div className="row">
+            {config.demoAliases.slice(0, 5).map((a) => (
+              <button key={a} onClick={() => onAliasChange(a)}>
+                @{a}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       {micError && <p role="alert">{micError}</p>}
       <small className="caption">
-        {mode === 'live'
-          ? 'Gemini processes text or up to 30 seconds of audio before masking. Leave out private details.'
-          : 'Demo room · Try sending a question. Only you can see it.'}
+        {privateOnly
+          ? 'Private · not shared with the room'
+          : mode === 'live'
+            ? 'Questions may appear on stage. Gemini processes text or up to 30 seconds of audio before masking. Leave out private details.'
+            : 'Demo room · Try sending a question. Only you can see it.'}
       </small>
     </section>
   );

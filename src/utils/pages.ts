@@ -61,8 +61,13 @@ export type Layer = {
   color: 'dark' | 'light' | 'blue';
 };
 export type PageEdits = Record<number, Layer[]>;
-export type Source = { key: string; count: number };
-export type StageState = Source & { url: string; page: number; edits: PageEdits };
+export type Source = { key: string; count: number; slot?: string };
+export type StageState = Source & {
+  card?: { label: string; title: string; bullets: string[] };
+  url: string;
+  page: number;
+  edits: PageEdits;
+};
 export function driveId(url: string) {
   return (
     /^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{15,100})(?:[/?#]|$)/.exec(url)?.[1] || ''
@@ -75,7 +80,8 @@ export function numberOf(id: string, source: Source) {
 }
 export function pageConfig(base: EventConfig, s: Source) {
   const audio = s.key.startsWith('audio-');
-  const title = audio ? 'AI audio' : 'Presentation';
+  const talk = base.talks.find((t) => t.id === s.slot);
+  const title = talk?.title || (audio ? 'AI audio' : 'Presentation');
   return {
     ...base,
     title,
@@ -90,7 +96,7 @@ export function pageConfig(base: EventConfig, s: Source) {
         badge,
         title: topic,
         titleJa: '',
-        speaker: title,
+        speaker: talk?.speaker || title,
         summary: topic,
         summaryJa: '',
         tags: [],

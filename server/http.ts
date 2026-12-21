@@ -14,18 +14,19 @@ export async function api(req: IncomingMessage, res: ServerResponse) {
       res.end(JSON.stringify(body));
     },
   };
-  if (!routes.includes(name)) return reply.status(404).json({error: 'Unknown API route.'});
+  if (!routes.includes(name)) return reply.status(404).json({ error: 'Unknown API route.' });
   try {
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > 4000000) return reply.status(413).json({error: 'Request too large.'});
+      if (size > 4000000) return reply.status(413).json({ error: 'Request too large.' });
       chunks.push(chunk);
     }
-    const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-    await handler(name)({ method: req.method, body }, reply);
+    const raw = Buffer.concat(chunks).toString('utf8');
+    const body = JSON.parse(raw || '{}');
+    await handler(name)({ method: req.method, body, raw, headers: req.headers }, reply);
   } catch {
-    reply.status(400).json({error: 'Invalid JSON request.'});
+    reply.status(400).json({ error: 'Invalid JSON request.' });
   }
 }

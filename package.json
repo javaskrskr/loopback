@@ -16,12 +16,16 @@
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@google-cloud/tasks": "^7.4.1",
     "@google/genai": "^3.8.0",
+    "google-auth-library": "^11.4.1",
     "lucide-react": "^0.475.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.4.624",
+    "qrcode.react": "^4.2.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "resend": "^6.50.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

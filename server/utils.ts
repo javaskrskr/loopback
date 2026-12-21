@@ -40,45 +40,7 @@ export function safeJsonParse<T>(text: string | null | undefined, fallback: T): 
   }
 }
 
-export function redactPiiDeterministic(text: string): {
-  text: string;
-  spans: string[];
-} {
-  const spans: string[] = [];
-  let out = text;
-
-  const patterns: Array<{ re: RegExp; label: string }> = [
-    {
-      re: /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
-      label: 'email',
-    },
-    {
-      re: /(?:\+?81[-.\s]?\d{1,4}[-.\s]?\d{1,4}[-.\s]?\d{4}|0\d{1,4}[-.\s]?\d{1,4}[-.\s]?\d{3,4})/g,
-      label: 'phone-jp',
-    },
-    {
-      re: /(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/g,
-      label: 'phone',
-    },
-    {
-      re: /\b(?:sk-|AIza)[A-Za-z0-9_-]{12,}\b/g,
-      label: 'api-key',
-    },
-    {
-      re: /\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g,
-      label: 'card-number',
-    },
-  ];
-
-  for (const { re, label } of patterns) {
-    out = out.replace(re, () => {
-      spans.push(label);
-      return '[REDACTED]';
-    });
-  }
-
-  return { text: out, spans };
-}
+export { redactPiiDeterministic } from '../src/utils/privacy.ts';
 
 export function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;

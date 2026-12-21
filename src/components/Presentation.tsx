@@ -79,25 +79,46 @@ function Pager({ deck, page, go, talks }: Display) {
 }
 export function Connect({
   connect,
+  talks,
   active,
   live,
   initial = '',
   loading,
 }: {
-  connect: (v: string | File) => void;
+  connect: (v: string | File, slot?: string) => void;
+  talks: TalkConfig[];
   active: boolean;
   live: boolean;
   initial?: string;
   loading: boolean;
 }) {
+  const [slot, assign] = useState('');
   const [link, set] = useState(initial);
   return (
     <details className="settings" open={!active && !!initial}>
       <summary>{active ? 'Change slides' : 'Connect a Google Drive PDF'}</summary>
+      {live && (
+        <label>
+          Presentation
+          <select
+            aria-label="Presentation slot"
+            className="input"
+            value={slot}
+            onChange={(e) => assign(e.target.value)}
+          >
+            <option value="">Use PDF title</option>
+            {talks.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.badge} · {t.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          connect(link.trim());
+          connect(link.trim(), slot);
         }}
       >
         <input
@@ -114,23 +135,23 @@ export function Connect({
       </form>
       <small>
         {live
-          ? 'Joined guests will see this downloadable Drive PDF and edits.'
+          ? 'Only share files you can distribute. Attendees can save a copy. Uploads stay in room storage up to 24 hours. Model analysis is separate.'
           : 'Use a downloadable Drive PDF or open a file on this device.'}
       </small>
       <div className="between">
-        {!live && (
+        {
           <label className="link file-btn">
-            Open local PDF
+            {live ? 'Upload PDF & share with room' : 'Open local PDF'}
             <input
               type="file"
               accept="application/pdf"
               hidden
               onChange={(e) => {
-                if (e.target.files?.[0]) connect(e.target.files[0]);
+                if (e.target.files?.[0]) connect(e.target.files[0], slot);
               }}
             />
           </label>
-        )}
+        }
         {active && (
           <button className="link" onClick={() => connect('')}>
             Disconnect
@@ -141,23 +162,47 @@ export function Connect({
   );
 }
 export function Viewer(
-  props: Display & { host: boolean; slides: SlideItem[]; edit?: () => void; follow?: () => void },
+  props: Display & {
+    auto?: boolean;
+    presentCard?: (card?: import('../utils/pages').StageState['card']) => void;
+    card?: import('../utils/pages').StageState['card'];
+    host: boolean;
+    slides: SlideItem[];
+    edit?: () => void;
+    follow?: () => void;
+  },
 ) {
   const { host, deck, page, go, edit, follow } = props;
   const [full, setFull] = useState(false);
   const [show, setShow] = useState(false);
   const qa = props.slides.find((s) => s.type === 'qa' && !s.hidden && s.talkId === pageId(deck, page));
+  function toggle(next: boolean) {
+    setShow(next);
+    props.presentCard?.(
+      next && qa ? { title: qa.title, label: qa.badge, bullets: qa.bullets } : undefined,
+    );
+  }
+  function advance(n: number) {
+    if (full && host && props.auto && qa && !show && n === page + 1) {
+      toggle(true);
+      return;
+    }
+    go(n);
+  }
   useEffect(() => {
     if (!full) return;
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape') setFull(false);
       if (e.target instanceof HTMLSelectElement) return;
-      if (e.key === 'ArrowRight' && page < deck.count) go(page + 1);
-      if (e.key === 'ArrowLeft' && page > 1) go(page - 1);
+      if (e.key === 'ArrowRight' && (page < deck.count || (qa && !show))) advance(page + 1);
+      if (e.key === 'ArrowLeft') {
+        if (show) toggle(false);
+        else if (page > 1) go(page - 1);
+      }
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [full, page, go, deck]);
+  }, [full, page, go, deck, qa, show, props.auto]);
   useEffect(() => setShow(false), [page]);
   return (
     <section className="projection pdf-view">
@@ -176,7 +221,15 @@ export function Viewer(
         )}
       </div>
       <div className={'project' + (full ? ' presenting' : '')}>
-        {host && show && qa ? (
+        {!host && props.card && !follow ? (
+          <div className="screen">
+            <small>{props.card.label}</small>
+            <h3>{props.card.title}</h3>
+            {props.card.bullets.map((b, i) => (
+              <p key={i}>{b}</p>
+            ))}
+          </div>
+        ) : host && show && qa ? (
           <div className="screen">
             <small>{qa.badge}</small>
             <h3>{qa.title}</h3>
@@ -187,11 +240,15 @@ export function Viewer(
         ) : (
           <Art {...props} key={deck.key + page} />
         )}
-        <Pager {...props} />
+        <Pager {...props} go={advance} />
         <div className="between player">
           {host ? (
-            <button disabled={!qa} onClick={() => setShow(!show)}>
-              {show && qa ? 'Back to slide' : 'Q&A · ' + (qa?.bullets.length || 0)}
+            <button disabled={!qa} onClick={() => toggle(!show)}>
+              {show && qa
+                ? 'Back to slide'
+                : qa
+                  ? 'Q&A · ' + qa.bullets.length
+                  : 'No stage questions yet'}
             </button>
           ) : (
             <span>Questions go to slide {page}</span>
@@ -387,6 +444,19 @@ export function PdfEditor(
                 Apply
               </button>
             </form>
+          </details>
+        )}
+        {!props.rewrite && (
+          <details className="settings">
+            <summary>Try sample edit</summary>
+            <p>Practice adds a local caption. Join live as host for custom AI edits.</p>
+            <button
+              className="btn"
+              type="button"
+              onClick={() => add('Key idea · ' + props.talks[page - 1].title)}
+            >
+              Add sample caption
+            </button>
           </details>
         )}
         <h3>On-stage questions</h3>

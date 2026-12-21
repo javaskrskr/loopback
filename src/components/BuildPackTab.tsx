@@ -31,7 +31,7 @@ export function BuildPackTab({
   const aliases = Array.from(
     new Set([alias, ...briefs.map((b) => b.alias), ...(live ? submissions.map((s) => s.alias) : [])]),
   );
-  const b = briefs.find((x) => x.alias === alias.trim());
+  const b = briefs.find((x) => live || x.alias === alias.trim());
   const demo = b?.starterDemo;
   async function copy(value: string, kind: string) {
     try {
@@ -44,39 +44,20 @@ export function BuildPackTab({
   }
   return (
     <section className="pack">
-      <div className="between">
-        <h1>My build pack</h1>
-        <select
-          className="select"
-          aria-label="My alias"
-          value={alias}
-          disabled={busy}
-          onChange={(e) => onAliasChange(e.target.value)}
-        >
-          {aliases.map((a) => (
-            <option key={a} value={a}>
-              @{a}
-            </option>
-          ))}
-        </select>
-      </div>
-      {live ? (
-        <div className="card">
-          <p>
-            Use my approved notes and host replies to create a personal project brief. No email will be
-            sent.
-          </p>
-          <button
-            className="btn btn-primary"
-            disabled={busy || !alias.trim()}
-            onClick={() => onGenerateBrief(alias.trim())}
+      {!live && aliases.length > 1 && (
+        <label>
+          Practice alias{' '}
+          <select
+            className="select"
+            aria-label="Practice alias"
+            value={alias}
+            onChange={(e) => onAliasChange(e.target.value)}
           >
-            {busy && <Loader2 className="spin" size={16} />} Consent &amp;{' '}
-            {b ? 'regenerate' : 'generate'} my brief
-          </button>
-        </div>
-      ) : (
-        <small>Recorded examples · Choose builder-07 or shibuya-dev to try a starter project.</small>
+            {aliases.map((a) => (
+              <option key={a}>{a}</option>
+            ))}
+          </select>
+        </label>
       )}
       {b && (
         <>
@@ -103,6 +84,7 @@ export function BuildPackTab({
                 </a>
               ))}
             </div>
+            <small>Copy the prompt and paste it in the tool you open. These links open a new tab.</small>
             <details>
               <summary>
                 Read prompt <ChevronDown size={14} />
@@ -124,10 +106,20 @@ export function BuildPackTab({
             {demo ? (
               <>
                 <p>{demo.description}</p>
+                <small>
+                  {demo.securityNote} Review the code before running it. Never paste a key into browser
+                  code.
+                </small>
                 <div className="row">
                   <button
                     className="btn"
-                    onClick={() => downloadBlob(demo.code, demo.filename, 'text/javascript')}
+                    onClick={() =>
+                      downloadBlob(
+                        demo.code,
+                        demo.filename,
+                        demo.filename.endsWith('.html') ? 'text/html' : 'text/javascript',
+                      )
+                    }
                   >
                     <Download size={15} />
                     {demo.filename}
@@ -158,6 +150,12 @@ export function BuildPackTab({
             <summary>
               Email preview &amp; export <ChevronDown size={15} />
             </summary>
+            <p>{b.emailSubject}</p>
+            <details>
+              <summary>Plain text</summary>
+              <p>{b.nextStepSummary}</p>
+              <p>{b.copyPrompt}</p>
+            </details>
             <iframe
               style={{ width: '100%', height: 410, border: 0 }}
               sandbox=""

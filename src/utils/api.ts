@@ -11,6 +11,8 @@ import type {
 
 export interface HealthResponse {
   liveConfigured: boolean;
+  email: boolean;
+  tasks: boolean;
   eventConfig: EventConfig;
   room: 'redis' | 'memory' | 'unconfigured';
   managed: boolean;
@@ -24,9 +26,17 @@ export async function fetchHealth(): Promise<HealthResponse> {
 }
 
 // A private random ID scopes the attendee's inbox to this page.
-let session: string;
-async function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
-  session ??= crypto.randomUUID();
+export function sessionId() {
+  const id = sessionStorage.getItem('lb-owner') || crypto.randomUUID();
+  sessionStorage.setItem('lb-owner', id);
+  return id;
+}
+export function restoreId(id: string) {
+  if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw Error('Invalid recovery code.');
+  sessionStorage.setItem('lb-owner', id);
+}
+export async function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
+  const session = sessionId();
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -40,7 +50,10 @@ async function postJson<T>(url: string, body: Record<string, unknown>): Promise<
 export type RoomView = AggregationResult & {
   host: boolean;
   submissions: Submission[];
+  topics?: Record<string, string>;
+  agendaCard?: import('./pages').StageState['card'];
   pending: boolean;
+  closed: boolean;
   hostSteer?: string;
   original?: string;
   stage: import('./pages').StageState | null;
@@ -54,6 +67,7 @@ export function submitSignal(params: {
   passcode: string;
   alias: string;
   talkId: string;
+  kind?: string;
   rawInput?: string;
   audioBase64?: string;
   audioMimeType?: string;
@@ -84,7 +98,8 @@ export function generateStarterDemo(params: { passcode: string; brief: BuildBrie
   return postJson<{ starterDemo: StarterDemo }>('/api/build-pack', {
     action: 'starter-demo',
     consent: true,
-    ...params,
+    passcode: params.passcode,
+    briefId: params.brief.id,
   });
 }
 

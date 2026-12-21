@@ -3,7 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { loadEventConfig } from '../server/utils.ts';
-import { addSubmission, readRoom, published, syncRoom, roomMode } from '../server/room.ts';
+import {
+  getRecord,
+  writeRecord,
+  addSubmission,
+  readRoom,
+  published,
+  syncRoom,
+  roomMode,
+} from '../server/room.ts';
 import { handler } from '../server/routes.ts';
 const config = loadEventConfig();
 config.eventId = 'test-' + randomUUID();
@@ -32,9 +40,20 @@ async function call(body) {
 }
 try {
   assert.equal((await call(host)).host, true);
+  const writes = await Promise.all(
+    [1, 2].map((version) => writeRecord('test-race', { version }, null, 60)),
+  );
+  assert.equal(writes.filter(Boolean).length, 1);
+  const winner = await getRecord('test-race');
+  assert.equal(winner.version, writes.indexOf(true) + 1);
+  assert.ok(await writeRecord('test-race', null, winner, 60));
+  assert.ok(await writeRecord('test-race', { version: 3 }, null, 60));
   assert.equal((await call(guest)).host, false);
   const stage = {
-    key: 'audio-1234567890abcdef', count: 31, page: 11, edits: {},
+    key: 'audio-1234567890abcdef',
+    count: 31,
+    page: 11,
+    edits: {},
     url: 'https://drive.google.com/file/d/mock-file-for-test-only/view',
   };
   await call({ ...host, action: 'present', stage });

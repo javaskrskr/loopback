@@ -90,7 +90,11 @@ test('health, access codes, inbox isolation, host-only actions and strict opt-in
   await addSubmission({ owner: guest.session, submission: quarantine[0] });
   assert.equal((await request('room', guest)).submissions.length, 1);
   assert.equal((await request('room', { ...guest, session: randomUUID() })).submissions.length, 0);
-  assert.equal((await request('room', host)).submissions.length, 2);
+  const hostRoom=await request('room',host)
+ assert.equal(hostRoom.submissions.length,1)
+ assert.equal(hostRoom.heldCount,1)
+ assert.equal(hostRoom.checks.length,0)
+ assert.equal((await request('room',guest)).checks.length,1)
   for (const name of ['aggregate', 'slides', 'tts']) await request(name, guest, 403);
   for (const action of ['brief', 'starter-demo']) {
     for (const consent of [false, 'false', undefined])

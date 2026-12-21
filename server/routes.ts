@@ -1,3 +1,9 @@
+import { sharedFile, rememberStage, sources } from './files.ts';
+import { cleanText } from '../src/utils/privacy.ts';
+import { packAction } from './packs.ts';
+import { emailReady, receipt, InputError } from './delivery.ts';
+import { workflow, queueSync, tasksReady, executeJob, workerAllowed } from './workflow.ts';
+import { getRecord, rateLimit } from './room.ts';
 import { deckChunk, validStage } from './deck.ts';
 import { numberOf, type StageState } from '../src/utils/pages.ts';
 import {
@@ -7,23 +13,25 @@ import {
   runAggregationAndDecisions,
   runAiEditSlides,
   runMcWrapupTts,
-  runPersonalBuildBrief,
-  runStarterDemoGenerator,
   runSubmitPipeline,
 } from './core.ts';
 import { loadEventConfig, readEnvDotFileIfNeeded } from './utils.ts';
-import {
-  addSubmission,
-  published,
-  readRoom,
-  roomMode,
-  roomView,
-  saveOverride,
-  syncRoom,
-} from './room.ts';
+import { addSubmission, readRoom, roomMode, roomView, saveOverride, syncRoom } from './room.ts';
 import type { QuestionCluster } from '../src/types.ts';
 
-export const routes = ['deck', 'health', 'room', 'submit', 'aggregate', 'slides', 'build-pack', 'tts'];
+export const routes = [
+  'worker',
+  'receipt',
+  'review',
+  'deck',
+  'health',
+  'room',
+  'submit',
+  'aggregate',
+  'slides',
+  'build-pack',
+  'tts',
+];
 const validAlias = (s: unknown) => typeof s === 'string' && /^[\p{L}\p{N}_-]{1,32}$/u.test(s);
 const validString = (s: unknown, limit: number) =>
   typeof s === 'string' && s.trim() && s.length <= limit;
@@ -49,6 +57,8 @@ export function handler(route: string) {
         return ok({
           ok: true,
           liveConfigured,
+          email: emailReady(),
+          tasks: tasksReady(),
           managed,
           room: roomMode(),
           models: getModels(),
@@ -57,31 +67,126 @@ export function handler(route: string) {
           passcodeRequired: true,
         });
       }
-      if (route === 'deck') {
+      if (route === 'deck' && !req.body?.action) {
         try {
           return ok(await deckChunk(req.body?.id, req.body?.index));
         } catch {
           return fail(400, 'Drive PDF unavailable. Use a downloadable PDF up to 24 MB.');
         }
       }
+      if (route === 'receipt') {
+        try {
+          await receipt(req.headers, req.raw);
+          return ok({ ok: true });
+        } catch {
+          return fail(403, 'Invalid delivery receipt.');
+        }
+      }
+      if (route === 'worker') {
+        if (!tasksReady() || !(await workerAllowed(req.headers?.authorization || '')))
+          return fail(403, 'Worker access required.');
+        if (typeof req.body.id !== 'string' || !/^[a-f0-9-]{36}$/.test(req.body.id))
+          return fail(400, 'Invalid job.');
+        await executeJob(req.body.id);
+        return ok({ ok: true });
+      }
       if (!liveConfigured)
         return fail(503, 'Live mode needs a server key, a private host code and a configured room.');
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+      if (route === 'build-pack' && body.action === 'recover') {
+        if (
+          typeof body.recovery !== 'string' ||
+          !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(body.recovery)
+        )
+          return fail(400, 'Check your private code.');
+        const result = await packAction(body.recovery, { action: 'read' });
+        if (!('brief' in result && result.brief) && !('scheduled' in result && result.scheduled))
+          return fail(404, 'No saved pack. Check the code and retention period.');
+        return ok(result);
+      }
       const host = body.passcode === hostCode;
-      if (!host && (!guestCode || body.passcode !== guestCode))
+      if (
+        !host &&
+        (!guestCode || body.passcode !== guestCode) &&
+        !(
+          typeof body.passcode === 'string' &&
+          body.passcode.length === 10 &&
+          body.passcode === (await getRecord('invite'))
+        )
+      )
         return fail(401, 'Invalid event or host code.');
-      if (!host && !['room', 'submit', 'build-pack'].includes(route))
+      if (!host && !['room', 'submit', 'build-pack', 'deck'].includes(route))
         return fail(403, 'Host access required.');
       const owner = body.session;
       if (typeof owner !== 'string' || !/^[a-f0-9-]{36}$/i.test(owner))
         return fail(400, 'Join the event first.');
+      const billable =
+        ['aggregate', 'tts', 'slides', 'submit'].includes(route) ||
+        (route === 'build-pack' && !body.action) ||
+        ['schedule', 'brief', 'starter-demo', 'context', 'suggest', 'request-code'].includes(
+          body.action,
+        );
+      if (
+        billable &&
+        (!(await rateLimit('actor:' + owner, host ? 60 : 12)) ||
+          !(await rateLimit('event', Number(process.env.LOOPBACK_REQUEST_LIMIT || 450), 3600)))
+      )
+        return fail(429, 'Event request limit reached.');
       switch (route) {
+        case 'deck':
+          return ok(await sharedFile(body, host));
         case 'room': {
+          if (body.action === 'sources') {
+            if (!host) return fail(403, 'Host access required.');
+            return ok({ sources: await sources() });
+          }
           if (body.action === 'present') {
             if (!host) return fail(403, 'Host access required.');
-            if (body.stage !== null && !validStage(body.stage))
+            if (
+              body.stage !== null &&
+              (!validStage(body.stage) ||
+                (body.stage.slot !== undefined && !config.talks.some((t) => t.id === body.stage.slot)))
+            )
               return fail(400, 'Invalid slide or too many edits.');
+            if (body.stage === null) {
+              const card = body.agendaCard;
+              if (
+                card &&
+                (!Array.isArray(card.bullets) ||
+                  !card.bullets.every((v: unknown) => typeof v === 'string') ||
+                  typeof card.label !== 'string' ||
+                  typeof card.title !== 'string' ||
+                  JSON.stringify(card).length > 20000)
+              )
+                return fail(400, 'Invalid agenda page.');
+              await saveOverride(
+                ['agenda'],
+                'stage',
+                JSON.stringify(
+                  card
+                    ? {
+                        label: cleanText(card.label),
+                        title: cleanText(card.title),
+                        bullets: card.bullets.map(cleanText),
+                      }
+                    : null,
+                ),
+              );
+            }
+            if (body.stage) {
+              for (const layers of Object.values(body.stage.edits) as any[][])
+                for (const layer of layers) layer.text = cleanText(layer.text);
+              if (body.stage.card) {
+                const { label, title, bullets } = body.stage.card;
+                body.stage.card = {
+                  label: cleanText(label),
+                  title: cleanText(title),
+                  bullets: bullets.map(cleanText),
+                };
+              }
+            }
             await saveOverride(['current'], 'stage', JSON.stringify(body.stage));
+            if (body.stage) await rememberStage(body.stage);
           }
           if (body.action === 'sync') await syncRoom(runAggregationAndDecisions);
           if (body.action === 'override') {
@@ -119,14 +224,23 @@ export function handler(route: string) {
             await saveOverride(ids, field, value);
           }
           const current = await readRoom();
+          const stage = JSON.parse(current.overrides['stage:current'] || 'null');
+          const [closed, pages] = await Promise.all([
+            getRecord('closed'),
+            stage ? getRecord<Record<string, { title: string }>>('pages:' + stage.key) : null,
+          ]);
           return ok({
             host,
-            stage: JSON.parse(current.overrides['stage:current'] || 'null'),
+            stage,
+            agendaCard: stage ? undefined : JSON.parse(current.overrides['stage:agenda'] || 'null'),
+            topics: Object.fromEntries(Object.entries(pages || {}).map(([key, v]) => [key, v.title])),
+            closed: !!closed,
             ...roomView(current, owner, host),
             original: host ? process.env.ORIGINAL_DECK_URL : undefined,
           });
         }
         case 'submit': {
+          if (await getRecord('closed')) return fail(409, 'This event has ended.');
           const stage: StageState | null = JSON.parse(
             (await readRoom()).overrides['stage:current'] || 'null',
           );
@@ -155,7 +269,13 @@ export function handler(route: string) {
             audioBase64: body.audioBase64,
             audioMimeType: body.audioMimeType,
           });
-          await addSubmission({ owner, submission });
+          if (['question', 'idea', 'note'].includes(body.kind)) submission.kind = body.kind;
+          if(submission.guard.guard_action==='quarantine_host_only'){
+ submission.rawInput='';submission.sanitizedInput='';submission.transcript=undefined;submission.topicTags=[]
+ }
+ await addSubmission({ owner, submission });
+          if (submission.guard.guard_action !== 'quarantine_host_only')
+            await queueSync().catch(() => {});
           if (!host && submission.guard.guard_action === 'quarantine_host_only') {
             return ok({
               submission: { ...submission, rawInput: '', sanitizedInput: '', transcript: undefined },
@@ -198,32 +318,10 @@ export function handler(route: string) {
           }
           return ok({ slides, summary: 'Built slides from approved clusters.' });
         }
-        case 'build-pack': {
-          if (body.consent !== true) return fail(400, 'Explicit consent required.');
-          if (body.action === 'starter-demo') {
-            if (!body.brief?.consentedAt || !validAlias(body.brief.alias))
-              return fail(400, 'Generate a brief first.');
-            return ok({ starterDemo: await runStarterDemoGenerator({ brief: body.brief }) });
-          }
-          if (!validAlias(body.alias)) return fail(400, 'Enter a valid anonymous alias.');
-          const room = await readRoom();
-          const { submissions } = roomView(room, owner, false);
-          const mine = submissions.filter(
-            (s) => s.alias === body.alias && s.guard.guard_action !== 'quarantine_host_only',
-          );
-          const ids = new Set(mine.map((s) => s.id));
-          const clusters = published(room).filter((c) =>
-            c.sourceSubmissionIds.some((id) => ids.has(id)),
-          );
-          return ok({
-            brief: await runPersonalBuildBrief({
-              alias: body.alias,
-              consent: true,
-              submissions: mine,
-              clusters,
-            }),
-          });
-        }
+        case 'build-pack':
+          return ok(await packAction(owner, body));
+        case 'review':
+          return ok(await workflow(body));
         case 'tts':
           if (!validString(body.script, 1000)) return fail(400, 'Use a script of 1–1,000 characters.');
           return ok(await runMcWrapupTts({ script: body.script, voice: body.voice }));
@@ -231,6 +329,7 @@ export function handler(route: string) {
           return fail(404, 'Unknown API route.');
       }
     } catch (err: any) {
+      if (err instanceof InputError) return fail(err.status, err.message);
       const status = Number(err?.status);
       if (status === 429)
         return fail(429, 'Gemini quota or rate limit reached. Try later or switch to Replay.');

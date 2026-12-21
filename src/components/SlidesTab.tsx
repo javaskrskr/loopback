@@ -22,6 +22,7 @@ import type { EventConfig, SlideItem, SlideType } from '../types';
 import { downloadBlob, exportSlidesMarkdown, exportSlidesStandaloneHtml } from '../utils/exporters';
 
 interface SlidesTabProps {
+  insert?: (slide: SlideItem) => void;
   initialTalk?: string;
   config: EventConfig;
   mode: 'replay' | 'live';
@@ -50,6 +51,7 @@ const AI_PRESETS = [
 ];
 
 export function SlidesTab({
+  insert,
   initialTalk,
   config,
   mode,
@@ -141,7 +143,7 @@ export function SlidesTab({
   function updateActive(patch: Partial<SlideItem>) {
     if (!activeSlide) return;
     const next = slides.map((s, i) => (i === safeIdx ? { ...s, ...patch } : s));
-    onChangeSlides(next, false);
+    onChangeSlides(next, true);
   }
 
   function addBlankSlide() {
@@ -209,6 +211,11 @@ export function SlidesTab({
             <button className="btn btn-sm btn-primary" onClick={present} disabled={!visible.length}>
               <Maximize2 size={13} /> Present Fullscreen
             </button>
+            {insert && activeSlide && !activeSlide.hidden && (
+              <button className="btn btn-sm btn-primary" onClick={() => insert(activeSlide)}>
+                Insert into original deck
+              </button>
+            )}
             <button className="btn btn-sm" onClick={onResyncFromTriage} disabled={busy}>
               <RefreshCw size={13} /> Resume auto-update
             </button>
@@ -250,7 +257,7 @@ export function SlidesTab({
                 )
               }
             >
-              JSON
+              Private JSON · includes notes
             </button>
           </div>
         </div>
@@ -430,38 +437,60 @@ export function SlidesTab({
               <Wand2 size={15} color="#3348ce" />
               Edit with Agent
             </h3>
-            <p className="card-sub">
-              Update the structured slide JSON via Gemini with one instruction — full Undo supported.
-            </p>
-            <form onSubmit={handleRunAiEdit} className="row" style={{ alignItems: 'stretch' }}>
-              <input
-                className="input"
-                style={{ flex: 1, minWidth: 260 }}
-                value={aiPrompt}
-                onChange={(e) => setAiPrompt(e.target.value)}
-                placeholder='e.g., "Shorten Talk 2 Q&A to 3 crisp bullets with Japanese headings and a warmer tone"'
-              />
-              {Speech && mode === 'live' && (
-                <button type="button" className="btn" disabled={dictating || busy} onClick={dictate}>
-                  {dictating ? 'Listening…' : 'Dictate'}
+            {mode === 'replay' ? (
+              <>
+                <p className="card-sub">
+                  Practice uses a local example. Join live as host for a custom AI prompt.
+                </p>
+                <button
+                  className="btn"
+                  disabled={!activeSlide}
+                  onClick={() =>
+                    onChangeSlides(
+                      slides.map((s) =>
+                        s === activeSlide
+                          ? { ...s, title: 'Key idea · ' + s.title, bullets: s.bullets.slice(0, 3) }
+                          : s,
+                      ),
+                      true,
+                    )
+                  }
+                >
+                  Try sample edit · Undo available
                 </button>
-              )}
-              <button
-                type="submit"
-                className="btn btn-indigo"
-                disabled={busy || !aiPrompt.trim() || mode === 'replay'}
-              >
-                {busy ? <Loader2 size={14} className="spin" /> : <Wand2 size={14} />}
-                Apply AI Edit
-              </button>
-            </form>
-            <div className="chips" style={{ marginTop: 10 }}>
-              {AI_PRESETS.map((p) => (
-                <button key={p} type="button" className="chip" onClick={() => setAiPrompt(p)}>
-                  {p}
-                </button>
-              ))}
-            </div>
+              </>
+            ) : (
+              <>
+                <p className="card-sub">
+                  Update the structured slide JSON via Gemini with one instruction — full Undo supported.
+                </p>
+                <form onSubmit={handleRunAiEdit} className="row" style={{ alignItems: 'stretch' }}>
+                  <input
+                    className="input"
+                    style={{ flex: 1, minWidth: 260 }}
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    placeholder='e.g., "Shorten Talk 2 Q&A to 3 crisp bullets with Japanese headings and a warmer tone"'
+                  />
+                  {Speech && mode === 'live' && (
+                    <button type="button" className="btn" disabled={dictating || busy} onClick={dictate}>
+                      {dictating ? 'Listening…' : 'Dictate'}
+                    </button>
+                  )}
+                  <button type="submit" className="btn btn-indigo" disabled={busy || !aiPrompt.trim()}>
+                    {busy ? <Loader2 size={14} className="spin" /> : <Wand2 size={14} />}
+                    Apply AI Edit
+                  </button>
+                </form>
+                <div className="chips" style={{ marginTop: 10 }}>
+                  {AI_PRESETS.map((p) => (
+                    <button key={p} type="button" className="chip" onClick={() => setAiPrompt(p)}>
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             {lastAiSummary && (
               <div style={{ marginTop: 10, fontSize: 12, color: '#3043a2' }}>
                 Last AI edit: {lastAiSummary}

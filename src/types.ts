@@ -28,13 +28,11 @@ export interface EventConfig {
 
 export type GuardAction = 'allow' | 'mask_and_allow' | 'quarantine_host_only';
 export type SubmissionKind = 'question' | 'note' | 'idea';
-export type RouteLane =
-  | 'stage_qa'
-  | 'ai_instant_answer'
-  | 'speaker_followup'
-  | 'konshinkai_topic';
+export type RouteLane = 'stage_qa' | 'ai_instant_answer' | 'speaker_followup' | 'konshinkai_topic';
 
 export interface GuardResult {
+  security_risk?:number;
+  safety_risk?:number;
   is_hate_or_harassment: number;
   has_pii_or_sensitive: number;
   is_prompt_injection: number;
@@ -97,6 +95,7 @@ export interface QuestionCluster {
   askedByCount: number;
   sourceSubmissionIds: string[];
   status: 'unresolved' | 'answered';
+  learningPrompt?:string;
   aiInstantAnswer?: string;
   aiInstantAnswerJa?: string;
   hostReply?: string;
@@ -116,14 +115,7 @@ export interface AggregationResult {
   updatedAt: string;
 }
 
-export type SlideType =
-  | 'title'
-  | 'qa'
-  | 'answers'
-  | 'themes'
-  | 'konshinkai'
-  | 'takeaway'
-  | 'custom';
+export type SlideType = 'title' | 'qa' | 'answers' | 'themes' | 'konshinkai' | 'takeaway' | 'custom';
 
 export interface SlideItem {
   id: string;
@@ -162,6 +154,8 @@ export interface StarterDemo {
 }
 
 export interface BuildBrief {
+  sources?: { id: string; talkId: string; question: string; reply: string; ai: string }[];
+  previous?: BuildBrief[];
   id: string;
   alias: string;
   consentedAt: string;

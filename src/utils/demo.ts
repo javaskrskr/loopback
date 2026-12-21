@@ -1,8 +1,13 @@
 import type { EventConfig, QuestionCluster, Submission } from '../types';
 
 // A local rehearsal. User-written examples never enter the recorded run or contact Google.
-export function tryQuestion(text: string, talkId: string, alias: string, config: EventConfig) {
-  const id = crypto.randomUUID();
+export function tryQuestion(
+  text: string,
+  talkId: string,
+  alias: string,
+  config: EventConfig,
+  id = crypto.randomUUID() as string,
+) {
   const topic =
     config.talks.find((t) => t.id === talkId) ||
     config.talks.find((t) => t.tags.some((tag) => text.toLowerCase().includes(tag))) ||

@@ -1,4 +1,5 @@
 import type { AggregationResult, QuestionCluster, RouteLane, Submission } from '../src/types.ts';
+import { cleanText } from '../src/utils/privacy.ts';
 import { loadEventConfig } from './utils.ts';
 import { randomUUID } from 'node:crypto';
 
@@ -94,6 +95,7 @@ export async function saveOverride(
   field: 'reply' | 'route' | 'preference' | 'stage',
   value: string,
 ) {
+  if (field === 'reply') value = cleanText(value);
   const edits = ids.map((id) => [field + ':' + id, value]);
   if (roomMode() === 'memory') {
     expires = Date.now() + ttl * 1000;
@@ -110,21 +112,25 @@ export function published(room: Room): QuestionCluster[] {
   const subs = new Map(approved(room).map((s) => [s.id, s]));
   const edits = room.overrides;
   return room.publication.clusters.flatMap((c) => {
-    const groups = new Map<RouteLane, string[]>();
+    const groups = new Map<string, string[]>();
     for (const id of c.sourceSubmissionIds) {
       if (!subs.has(id)) continue;
       const route = (edits['route:' + id] || edits['preference:' + id] || c.decision.route) as RouteLane;
-      groups.set(route, [...(groups.get(route) || []), id]);
+      const groupKey = JSON.stringify([route, edits['reply:' + id] ?? c.hostReply ?? '']);
+      groups.set(groupKey, [...(groups.get(groupKey) || []), id]);
     }
-    return [...groups].map(([route, ids]) => {
+    return [...groups].map(([k, ids]) => {
+      const route = JSON.parse(k)[0] as RouteLane;
       const aliases = [...new Set(ids.map((id) => subs.get(id)!.alias))];
       const reply = ids.map((id) => edits['reply:' + id]).find((v) => v !== undefined) ?? c.hostReply;
       return {
         ...c,
-        id: groups.size > 1 ? c.id + '-' + route : c.id,
+        id: groups.size > 1 ? c.id + '-' + route + '-' + ids[0] : c.id,
         sourceSubmissionIds: ids,
         askedByAliases: aliases,
-        askedByCount: aliases.length,
+        askedByCount: new Set(
+          room.entries.filter((e) => ids.includes(e.submission.id)).map((e) => e.owner),
+        ).size,
         hostReply: reply,
         status: reply ? ('answered' as const) : c.status,
         decision: { ...c.decision, route },
@@ -159,7 +165,8 @@ export async function syncRoom(
     const byId = new Map(submissions.map((s) => [s.id, s.talkId]));
     result.clusters = result.clusters.filter((c) => {
       const pages = new Set(c.sourceSubmissionIds.map((id) => byId.get(id)));
-      if (![...pages].some((id) => /^(audio|pdf)-/.test(id || ''))) return true;
+      if (pages.has(undefined) || !pages.size) return false;
+
       if (pages.size !== 1) return false;
       c.talkId = byId.get(c.sourceSubmissionIds[0])!;
       return true;
@@ -229,8 +236,10 @@ export function roomView(room: Room, owner: string, host: boolean) {
   const mine = new Set(submissions.map((s) => s.id));
   const clusters = published(room);
   return {
+    heldCount:host?submissions.filter(s=>s.guard.guard_action==='quarantine_host_only').length:undefined,
+    checks:host?[]:submissions.filter(s=>s.guard.guard_action==='quarantine_host_only').map(s=>({id:s.id,guard:s.guard,talkId:s.talkId})),
     submissions: host
-      ? submissions
+      ? submissions.filter(s=>s.guard.guard_action!=='quarantine_host_only')
       : submissions.filter((s) => s.guard.guard_action !== 'quarantine_host_only'),
     clusters: host
       ? clusters
@@ -244,4 +253,62 @@ export function roomView(room: Room, owner: string, host: boolean) {
     pending: pending(room),
     hostSteer: host ? room.publication.steer : undefined,
   };
+}
+
+// Private event records survive room expiry. Compare-and-swap protects concurrent editors.
+const records = new Map<string, { raw: string; until: number }>();
+export const retention = 7 * 86400;
+export async function getRecord<T>(name: string): Promise<T | null> {
+  const k = key('records:' + name);
+  const stored = records.get(k);
+  const raw =
+    roomMode() === 'redis'
+      ? (await transaction([['GET', k]]))[0]
+      : stored && stored.until > Date.now()
+        ? stored.raw
+        : null;
+  return raw ? JSON.parse(raw) : null;
+}
+export async function writeRecord(name: string, value: unknown, before?: unknown, seconds = retention) {
+  const k = key('records:' + name);
+  const raw = JSON.stringify(value);
+  const expected = before === undefined ? '*' : before === null ? '' : JSON.stringify(before);
+  if (roomMode() === 'redis') {
+    const lua =
+      "local old = redis.call('GET', KEYS[1]) or ''; if old == 'null' then old = '' end; if ARGV[1] ~= '*' and old ~= ARGV[1] then return 0 end; redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]); return 1";
+    return !!(await transaction([['EVAL', lua, 1, k, expected, raw, seconds]]))[0];
+  }
+  const saved = records.get(k);
+  if (
+    expected !== '*' &&
+    expected !== (saved && saved.until > Date.now() && saved.raw !== 'null' ? saved.raw : '')
+  )
+    return false;
+  records.set(k, { raw, until: Date.now() + 1000 * seconds });
+  return true;
+}
+export async function mutate<T>(name: string, initial: T, change: (old: T) => T) {
+  for (let i = 0; i < 6; i++) {
+    const before = await getRecord<T>(name);
+    const next = change(before ?? initial);
+    if (await writeRecord(name, next, before)) return next;
+  }
+  throw Object.assign(Error('Conflict'), { status: 409 });
+}
+export async function rateLimit(name: string, limit: number, window = 60) {
+  const k = 'rate:' + name + ':' + Math.floor(Date.now() / 1000 / window);
+  if (roomMode() === 'redis') {
+    const id = key(k);
+    return (
+      (
+        await transaction([
+          ['INCR', id],
+          ['EXPIRE', id, window * 2],
+        ])
+      )[0] <= limit
+    );
+  }
+  const count = ((await getRecord<number>(k)) || 0) + 1;
+  await writeRecord(k, count, undefined, window * 2);
+  return count <= limit;
 }
