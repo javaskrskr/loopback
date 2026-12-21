@@ -91,11 +91,12 @@ export function approved(room: Room) {
 // Keep human edits separate from model snapshots, including while a new batch is in flight.
 export async function saveOverride(
   ids: string[],
-  field: 'reply' | 'route' | 'preference',
+  field: 'reply' | 'route' | 'preference' | 'stage',
   value: string,
 ) {
   const edits = ids.map((id) => [field + ':' + id, value]);
   if (roomMode() === 'memory') {
+    expires = Date.now() + ttl * 1000;
     Object.assign(local.overrides, Object.fromEntries(edits));
   } else {
     await transaction([
@@ -154,6 +155,15 @@ export async function syncRoom(
     const hostSteer = steer ?? room.publication.steer;
     const result = await run({ submissions, hostSteer });
     if (submissions.length && !result.clusters.length) throw new Error('Missing aggregation');
+    // The approved source controls the page. Cross-page merges go to individual follow-up.
+    const byId = new Map(submissions.map(s => [s.id, s.talkId]));
+    result.clusters = result.clusters.filter(c => {
+      const pages = new Set(c.sourceSubmissionIds.map(id => byId.get(id)));
+      if (![...pages].some(id => /^(audio|pdf)-/.test(id || ''))) return true;
+      if (pages.size !== 1) return false;
+      c.talkId = byId.get(c.sourceSubmissionIds[0])!;
+      return true;
+    });
     // If Gemini omitted a source, keep it in speaker follow-up instead of losing it.
     const covered = new Set(result.clusters.flatMap((c) => c.sourceSubmissionIds));
     for (const s of submissions) {

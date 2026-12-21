@@ -3,10 +3,8 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  ExternalLink,
   Maximize,
   MessageCircle,
-  Settings2,
   X,
 } from 'lucide-react';
 import type { EventConfig, QuestionCluster, RouteLane, SlideItem, Submission } from '../types';
@@ -99,12 +97,14 @@ export function Agenda({
 }
 
 export function Questions({
+  jump,
   items,
   clusters,
   config,
   highlight,
   edit,
 }: {
+  jump?:(id:string)=>void;
   items: Submission[];
   clusters: QuestionCluster[];
   config: EventConfig;
@@ -124,7 +124,7 @@ export function Questions({
           <article key={s.id} className={highlight === s.id ? 'recent' : ''}>
             <div className="between">
               <small>
-                {config.talks.find((t) => t.id === s.talkId)?.badge}{' '}
+                {jump && config.talks.some(t=>t.id===s.talkId)?<button className="link" onClick={()=>jump(s.talkId)}>{config.talks.find(t=>t.id===s.talkId)?.badge} · {config.talks.find(t=>t.id===s.talkId)?.title}</button>:config.talks.find(t=>t.id===s.talkId)?.badge||'Earlier session'}{' '}
                 {s.guard.guard_action === 'mask_and_allow' && ' · Details hidden'}
               </small>
               {c ? (
@@ -150,33 +150,20 @@ export function Questions({
   );
 }
 
-function previewUrl(link: string) {
-  const match = link.match(/^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)(?:\/|$)/);
-  return match ? 'https://drive.google.com/file/d/' + match[1] + '/preview' : '';
-}
-
 export function Stage({
   slides,
-  original,
-  changeOriginal,
   editDeck,
 }: {
   slides: SlideItem[];
-  original: string;
-  changeOriginal: (link: string) => void;
   editDeck: () => void;
 }) {
   const [full, setFull] = useState(false);
   const [page, setPage] = useState(0);
-  const [showDeck, setShowDeck] = useState(true);
-  const [link, setLink] = useState('');
-  const src = previewUrl(original);
   const visible = slides.filter(
     (s) => !s.hidden && ['qa', 'answers', 'themes', 'konshinkai', 'takeaway', 'custom'].includes(s.type),
   );
   const idx = Math.min(page, Math.max(0, visible.length - 1));
   const slide = visible[idx];
-  const display = Boolean(src && showDeck);
   const active = slide?.bullets || [];
   return (
     <aside className="projection">
@@ -194,21 +181,6 @@ export function Stage({
           if (e.key === 'ArrowLeft') setPage(Math.max(0, idx - 1));
         }}
       >
-        {src && (
-          <div className="project-tabs">
-            <button aria-pressed={display} onClick={() => setShowDeck(true)}>
-              Original slides
-            </button>
-            <button aria-pressed={!display} onClick={() => setShowDeck(false)}>
-              Live Q&A
-            </button>
-            <a href={original} target="_blank" rel="noreferrer" aria-label="Open PDF in Drive">
-              <ExternalLink size={15} />
-            </a>
-          </div>
-        )}
-        {src && <iframe title="Original talk slides" hidden={!display} allowFullScreen src={src} />}
-        {!display && (
           <div className="screen">
             <small>{slide?.badge || 'LIVE Q&A'}</small>
             <h3>{slide?.title || 'Waiting for questions'}</h3>
@@ -217,9 +189,8 @@ export function Stage({
               <p key={i}>{b}</p>
             ))}
           </div>
-        )}
         <div className="between player">
-          {!display && visible.length > 0 ? (
+          {visible.length > 0 ? (
             <div className="row">
               <button aria-label="Previous" disabled={!idx} onClick={() => setPage(idx - 1)}>
                 ←
@@ -244,37 +215,6 @@ export function Stage({
           </button>
         </div>
       </div>
-      <details className="settings">
-        <summary>
-          <Settings2 size={15} /> {src ? 'Change original slides' : 'Connect a Google Drive PDF'}
-        </summary>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            changeOriginal(link.trim());
-            setShowDeck(true);
-            setLink('');
-          }}
-        >
-          <input
-            className="input"
-            type="url"
-            aria-label="Google Drive PDF link"
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            placeholder="Paste Drive link"
-          />
-          <button className="btn" disabled={!previewUrl(link)}>
-            Connect
-          </button>
-          {src && (
-            <button type="button" className="btn" onClick={() => changeOriginal('')}>
-              Disconnect
-            </button>
-          )}
-        </form>
-        <small>Only this browser uses the link. Q&A stays separate from the PDF.</small>
-      </details>
     </aside>
   );
 }

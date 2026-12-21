@@ -2,13 +2,13 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { api } from './http.ts';
 
-const mime = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', wav: 'audio/wav' };
+const mime = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', wav: 'audio/wav' };
 const port = Number(process.env.PORT || 8080);
 const server = createServer(async (req, res) => {
   const path = (req.url || '/').split('?')[0];
   if (path.startsWith('/api/')) return api(req, res);
   const file = path === '/' ? '/index.html' : path;
-  if (['GET','HEAD'].includes(req.method) && /^\/(?:index\.html|mc-wrapup\.wav|assets\/[\w.-]+\.(?:css|js))$/.test(file)) {
+  if (['GET','HEAD'].includes(req.method) && /^\/(?:index\.html|mc-wrapup\.wav|assets\/[\w.-]+\.(?:css|js|mjs))$/.test(file)) {
     try {
       const data = await readFile('dist' + file);
       res.writeHead(200, { 'Content-Type': mime[file.split('.').pop()], 'Content-Length': data.length });

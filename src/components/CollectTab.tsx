@@ -3,6 +3,7 @@ import { ArrowUp, ChevronDown, Mic, Square, Loader2 } from 'lucide-react';
 import type { EventConfig } from '../types';
 
 interface CollectTabProps {
+  deckPage?:number;
   config: EventConfig;
   mode: 'replay' | 'live';
   alias: string;
@@ -15,6 +16,7 @@ interface CollectTabProps {
 }
 
 export function CollectTab({
+  deckPage,
   config,
   mode,
   alias,
@@ -108,10 +110,10 @@ export function CollectTab({
       </div>
       <h1>Ask a question</h1>
       <p className="quiet intro">
-        Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.
+        {deckPage?'Ask in English or Japanese. Your question stays with this slide.':'Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.'}
       </p>
       <form className="composer" onSubmit={handleSubmit}>
-        <label className="talk-picker">
+        {deckPage?<div className="pdf-topic">Slide {deckPage} · {selected?.title}</div>:<label className="talk-picker">
           <span>{selected ? selected.badge + ' · ' + selected.speaker : 'Auto-detect talk'}</span>
           <ChevronDown size={15} />
           <select
@@ -127,7 +129,7 @@ export function CollectTab({
               </option>
             ))}
           </select>
-        </label>
+        </label>}
         <textarea
           value={text}
           maxLength={2000}
@@ -137,7 +139,7 @@ export function CollectTab({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
           }}
-          placeholder={recording ? 'Listening…' : 'What are you curious about?'}
+          placeholder={recording ? 'Listening…' : deckPage?'Ask about '+selected?.title+'…':'What are you curious about?'}
           rows={3}
         />
         <div className="between">

@@ -43,6 +43,7 @@ export type RoomView = AggregationResult & {
   pending: boolean;
   hostSteer?: string;
   original?: string;
+  stage: import('./pages').StageState | null;
 };
 
 export function readRoom(passcode: string, data: Record<string, unknown> = {}) {

@@ -1,3 +1,4 @@
+import { submissionConfig } from '../src/utils/pages.ts';
 import { managedRequest, agentId } from './managed.ts';
 import { GoogleGenAI } from '@google/genai';
 import type {
@@ -406,7 +407,7 @@ export async function runSubmitPipeline(input: {
   audioBase64?: string;
   audioMimeType?: string;
 }): Promise<Submission> {
-  const cfg = loadEventConfig();
+  const cfg = submissionConfig(loadEventConfig(), [input.talkId]);
   const collected = await runCollector({ ...input, eventConfig: cfg });
   const { guard, sanitizedInput, usage: guardUsage } = await runSafetyGuard(collected.rawInput);
 
@@ -435,7 +436,7 @@ export async function runAggregationAndDecisions(input: {
   hostSteer?: string;
   existingClusters?: QuestionCluster[];
 }): Promise<AggregationResult> {
-  const cfg = loadEventConfig();
+  const cfg = submissionConfig(loadEventConfig(), input.submissions.map(s => s.talkId));
   const models = getModels();
   const usageList: UsageRecord[] = [];
 
@@ -532,7 +533,7 @@ Approved attendee submissions (already passed Safety Guard; PII masked):
 ${subsText}
 
 Instructions:
-1. Merge duplicate or closely related questions/notes per talk into crisp clusters (cover all approved submissions, up to 9 clusters, never invent IDs or duplicate a source).
+1. Merge duplicate or closely related questions/notes per talk into crisp clusters (cover all approved submissions, never combine different slide IDs, up to ${Math.max(9,cfg.talks.length)} clusters, never invent IDs or duplicate a source).
 2. Provide bilingual labels: English + natural Japanese (theme/themeJa, canonicalQuestion/canonicalQuestionJa).
 3. Set status="unresolved" for open curiosity/questions needing discussion, or "answered" if already resolved by a note/answer.
 4. Write a concise, helpful, practical 1-2 sentence aiInstantAnswer (EN) and aiInstantAnswerJa (JA) for each cluster. Do NOT invent private facts or expose secrets.
@@ -822,7 +823,7 @@ export async function runPersonalBuildBrief(input: {
     throw new Error('Explicit attendee opt-in consent is required before generating a personal build brief.');
   }
 
-  const cfg = input.eventConfig || loadEventConfig();
+  const cfg = input.eventConfig || submissionConfig(loadEventConfig(), input.submissions.map(s => s.talkId));
   const models = getModels();
 
   const mySubs = input.submissions.filter(
