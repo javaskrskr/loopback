@@ -1,0 +1,49 @@
+.landing{--ink:#161a26;--blue:#1858e5;min-height:100vh;background:white;color:var(--ink);font-family:"Helvetica Neue",Arial,sans-serif;overflow:hidden}
+.landing header,.landing nav,.landing button,.landing .actions{display:flex;align-items:center;gap:.55rem}
+.landing header{height:84px;justify-content:space-between;padding:0 5.8vw;border-bottom:1px solid #edf0f5}
+.landing nav{gap:3vw;font-size:15px}
+.landing nav a{color:inherit}
+.landing nav button{color:var(--blue)}
+.landing .hero{position:relative;display:grid;grid-template-columns:47% 53%;align-items:center;padding:6vw 0 6vw 7.5vw;min-height:clamp(620px,78vh,950px);background:radial-gradient(ellipse 58% 74% at 79% 51%,#e3f6ff 0%,#f3f7ff 50%,transparent 90%)}
+.hero article,.hero form{z-index:1}
+.landing .kicker{font-size:16px;display:flex;gap:10px;align-items:center;color:#154fcd}
+.kicker i{width:8px;height:8px;border-radius:50%;background:#2962ff;box-shadow:0 0 0 5px #e7efff;margin-left:5px}
+.landing h1,.landing h2,.landing h3{font-weight:500;letter-spacing:-.055em}
+.landing h1{font-size:clamp(70px,7.6vw,150px);line-height:1.01;margin:.25em 0}
+.landing p{color:#505966;font-size:clamp(17px,1.42vw,24px);line-height:1.55;max-width:25em;text-wrap:pretty}
+.landing .actions{margin:32px 0 21px;flex-wrap:wrap;gap:12px}
+.landing .actions button{border:1px solid #c7d3e7;color:#174ec4;border-radius:40px;padding:0 24px;min-height:54px;font-size:16px;font-weight:500;background:#fff}
+.landing .actions button:hover{background:#edf5ff}
+.landing button.primary{background:var(--blue);color:white;border-color:transparent}
+.landing button.primary:hover{background:#1149c7}
+.landing .recover-link{color:#616a7e;font-size:14px;font-weight:400}
+.landing .recover-link:hover{text-decoration:underline}
+.landing canvas{width:56vw;height:min(57vw,86vh);position:absolute;right:-2vw;pointer-events:none}
+.landing form{display:grid;gap:17px;max-width:440px}
+.landing form h2{font-size:42px}
+.landing form p{font-size:16px}
+.landing form label,.archive label{display:grid;gap:7px;font-size:14px;font-weight:500}
+.landing form input{border:1px solid #c3ccde;background:white;padding:13px 14px;border-radius:12px}
+.landing form .actions{margin:0}
+.landing form small{line-height:1.55;color:#59637a}
+.landing [role=alert]{color:#b42f29}
+.landing #how{padding:6vw 7.5vw 8vw;background:#f6f8fb}
+.landing #how>div{display:grid;grid-template-columns:repeat(3,1fr);gap:6vw}
+.landing #how h2{font-size:clamp(35px,4.4vw,76px);margin-bottom:5vw}
+.landing #how small{color:var(--blue);font-size:16px}
+.landing h3{font-size:clamp(25px,2vw,38px);margin:20px 0;letter-spacing:-.035em}
+.landing #how p{font-size:17px}
+@media(max-width:810px){
+.landing header{height:68px}
+.landing nav a{display:none}
+.landing .hero{grid-template-columns:100%;padding:52px 6% 20px;min-height:0;background:radial-gradient(ellipse 90% 46% at 65% 80%,#e7f6ff,transparent)}
+.landing h1{font-size:clamp(55px,13vw,92px)}
+.landing .actions button{padding:0 16px;font-size:15px;min-height:49px}
+.landing .actions{gap:7px;margin-top:23px}
+.landing canvas{position:relative;right:auto;width:105vw;height:74vw;max-height:440px;margin:-3vw -8vw}
+.landing form{padding-bottom:60px}
+.landing form+canvas{display:none}
+.landing #how{padding:55px 6%}
+.landing #how>div{grid-template-columns:1fr;gap:38px}
+.landing #how h2{margin-bottom:40px}
+}

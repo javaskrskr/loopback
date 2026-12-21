@@ -5,7 +5,7 @@ import { BuildPackTab } from './BuildPackTab';
 import type { BuildBrief, EventConfig, QuestionCluster, Submission } from '../types';
 export type Note = { id: string; text: string; type: 'note' | 'idea'; talkId: string; label: string };
 export function Notes({
-  notes,
+  named,notes,
   save,
   jump,
   share,
@@ -13,7 +13,7 @@ export function Notes({
   closed,
   live,
 }: {
-  notes: Note[];
+  named:boolean;notes: Note[];
   save: (n: Note[]) => void;
   jump: (id: string) => void;
   share: (n: Note) => Promise<boolean>;
@@ -37,7 +37,7 @@ export function Notes({
         </button>
       </div>
       <p className="quiet intro">
-        <LockKeyhole size={15} /> Only on this device. Choose what to share or include in a pack.
+        <LockKeyhole size={15} /> Notes and ideas stay on this device. The host sees only copies you share. Tick individual items in Build Pack to use them privately with Gemini.
       </p>
       {active && (
         <form
@@ -114,7 +114,7 @@ export function Notes({
           <button className="btn" onClick={() => navigator.clipboard.writeText(sessionId())}>
             Copy my recovery code
           </button>
-          <form
+          {named?<p>Rejoin with your guest ID or the same QR browser. Use the room name with your recovery code for a saved pack.</p>:<form
             onSubmit={(e) => {
               e.preventDefault();
               restoreId(String(new FormData(e.currentTarget).get('owner')).trim());
@@ -130,7 +130,7 @@ export function Notes({
               placeholder="Your saved code"
             />
             <button className="btn">Restore & rejoin</button>
-          </form>
+          </form>}
         </details>
       )}
     </section>
@@ -596,12 +596,12 @@ export function Pack(props: Props) {
   );
 }
 export function Recovery({ recover }: { recover: (brief: BuildBrief) => void }) {
-  const [msg, say] = useState('');
+  const [roomName,room]=useState('');const [msg, say] = useState('');
   const [code, set] = useState('');
   return (
     <details>
       <summary>Recover a pack</summary>
-      <p>Use your private code within 7 days. No event code needed for a saved copy.</p>
+      <p>Use your private code within 7 days. For a named room enter its name too.</p><input className="input" placeholder="Room name, if used" value={roomName} onChange={e=>room(e.target.value)}/>
       <input
         type="password"
         className="input"
@@ -616,7 +616,7 @@ export function Recovery({ recover }: { recover: (brief: BuildBrief) => void }) 
           try {
             const res = await postJson<{ brief: BuildBrief; scheduled: string }>('/api/build-pack', {
               action: 'recover',
-              recovery: code.trim(),
+              roomName,recovery: code.trim(),
             });
             if (res.brief) recover(res.brief);
             else say('Status · ' + res.scheduled);

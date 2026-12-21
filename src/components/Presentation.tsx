@@ -255,7 +255,6 @@ export function PdfEditor(
   const list = edits[page] || [];
   const idx = Math.min(selected, Math.max(list.length - 1, 0));
   const active = list[idx];
-  const qa = slides.find((s) => s.type === 'qa' && !s.hidden && s.talkId === pageId(deck, page));
   function change(next: Layer[]) {
     setHistory((prev) => [...prev.slice(-39), edits]);
     save({ ...edits, [page]: next });
@@ -434,19 +433,6 @@ export function PdfEditor(
             </button>
           </details>
         )}
-        <h3>On-stage questions</h3>
-        {!qa && <small>Questions routed here will appear automatically.</small>}
-        {qa?.bullets.map((q, i) => (
-          <button
-            className="insert-q"
-            key={i}
-            disabled={list.length >= 15}
-            onClick={() => add(q.replace(/^\[×\d+\] /, ''))}
-          >
-            {q}
-            <small>+ Place on slide</small>
-          </button>
-        ))}
       </aside>
     </fieldset>
   );

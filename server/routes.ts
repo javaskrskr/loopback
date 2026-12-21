@@ -282,7 +282,10 @@ export function handler(route: string) {
             audioMimeType: body.audioMimeType,
           });
           if (['question', 'idea', 'note'].includes(body.kind)) submission.kind = body.kind;
-          if(submission.guard.guard_action==='quarantine_host_only'){
+          if(submission.guard.guard_action!=='allow'){
+ submission.guard.guard_action='quarantine_host_only'
+ submission.guard.redactedSpans=[]
+
  submission.rawInput='';submission.sanitizedInput='';submission.transcript=undefined;submission.topicTags=[]
  }
  await addSubmission({ owner, submission });

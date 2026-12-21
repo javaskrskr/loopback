@@ -1,3 +1,4 @@
+import { Home,Passes } from './components/Home'
 import {Closing,Themes,PersonalPDF,GuardDetail,Learn} from './components/Live'
 import {stageTopics} from './utils/live'
 import { Connect, PdfEditor, Viewer } from './components/Presentation';
@@ -48,9 +49,10 @@ const localDeck = import.meta.env.DEV ? import.meta.env.VITE_LOCAL_DECK || '' : 
 export default function App() {
   const [health, setHealth] = useState<HealthResponse>();
   const [recovered, recover] = useState<BuildBrief>();
+  const [home,setHome]=useState(!joinToken && !["#host","#demo"].includes(location.hash))
   const [joining, setJoining] = useState(!!joinToken);
   const [code, setCode] = useState(joinToken);
-  const [live, setLive] = useState<{ passcode: string; host: boolean }>();
+  const [live, setLive] = useState<{ passcode: string; host: boolean;name?:string }>();
   const [view, setView] = useState<View>(initialRole);
   const host = view==='closing'||view === 'host' || view === 'editor' || view === 'review';
   const mode = live ? 'live' : 'replay';
@@ -95,7 +97,7 @@ export default function App() {
     sessionStorage.getItem('loopback-pdf') ?? localStorage.getItem('loopback-drive') ?? localDeck;
 
   const [pushId, push] = useState<string>();
-  const [insertion, insert] = useState<SlideItem>();
+
   const [checks,check]=useState<NonNullable<RoomView['checks']>>([])
   const [held,heldCount]=useState(0)
   function ending(id?:string){push(id);show('closing')}
@@ -108,11 +110,6 @@ export default function App() {
     localStorage.setItem(notesKey, JSON.stringify(list));
   }
   const track = (usage: UsageRecord) => setUsageLog((log) => [...log, usage]);
-  function openReview(id?: string, slide?: SlideItem) {
-    insert(slide);
-    push(id);
-    show('review');
-  }
   async function finish() {
     if (busy) return;
     setBusy(true);
@@ -126,7 +123,7 @@ export default function App() {
         result.failed
           ? 'Some pack jobs need attention.'
           : result.closed
-            ? 'Event closed. Your deck is still private.'
+            ? 'Event closed. Requested packs are being prepared.'
             : 'Questions reopened.',
       );
     } catch (e: any) {
@@ -240,11 +237,11 @@ export default function App() {
     }
   }
   useEffect(() => {
-    if (initialUrl) void connect(initialUrl);
+    if (!home&&!live&&initialUrl) void connect(initialUrl);
     return () => {
       requestId.current++;
     };
-  }, []);
+  }, [home]);
   useEffect(
     () => () => {
       deck?.pdf.destroy();
@@ -385,12 +382,12 @@ export default function App() {
     };
   }, [live, busy, paused, mcAudio, retry, deck]);
 
-  async function join(e: React.FormEvent) {
-    e.preventDefault();
+  async function join(e?: React.FormEvent, token=code) {
+    e?.preventDefault();
     if (busy || !health) return;
     setBusy(true);
     try {
-      const room = await readRoom(code);
+      const room = await readRoom(token);
       requestId.current++;
       setOpening(false);
       setDeck(undefined);
@@ -398,9 +395,9 @@ export default function App() {
       setPin(0);
       setEdits({});
       setQaEditor(false);
-      setLive({ passcode: code, host: room.host });
-      setAlias(room.submissions[0]?.alias || 'builder-' + sessionId().slice(0, 5));
-      if (joinToken) window.history.replaceState(null, '', location.pathname);
+      setLive({ passcode: token, host: room.host,name:room.roomName });setHome(false)
+      setAlias(room.alias||room.submissions[0]?.alias || 'builder-' + sessionId().slice(0, 5));
+      if (location.hash) window.history.replaceState(null, '', location.pathname);
       setJoining(false);
       setCode('');
       setBriefs([]);
@@ -413,6 +410,7 @@ export default function App() {
       applyRoom(room, true);
       show(room.host ? 'host' : 'ask');
     } catch (err: any) {
+      if(!e)throw err;
       flash('error', err.message);
     } finally {
       setBusy(false);
@@ -656,11 +654,12 @@ export default function App() {
   const spend = usage.reduce((a, u) => a + u.estimatedUsd, 0);
   const blocked = held+submissions.filter((s) => s.guard.guard_action === 'quarantine_host_only').length;
   const reports=live?checks:submissions.filter(s=>s.alias===alias&&s.guard.guard_action==='quarantine_host_only')
+  if(home&&!joining&&!recovered)return <Home health={health} demo={()=>{history.replaceState(null,'',location.pathname+'#demo');setHome(false);show('ask')}} legacy={()=>{setJoining(true);setNotice(null)}} join={token=>join(undefined,token)}/>
   return (
     <div className="shell">
       <header className="bar">
         <div className="wrap">
-          <div className="wordmark">
+          <a href={location.pathname} className="wordmark">
             <svg width="37" height="34" viewBox="0 0 39 32" fill="none" aria-hidden="true">
               <path
                 d="M17 22C9 30 2 25 3 18C4 10 10 5 16 9L24 22C30 29 36 21 36 14C36 6 28 4 23 10L16 21"
@@ -670,7 +669,7 @@ export default function App() {
               />
             </svg>
             loopback
-          </div>
+          </a>
           {!live ? (
             <nav className="roles" aria-label="Demo perspective">
               <button aria-pressed={!host} disabled={busy} onClick={() => show('ask')}>
@@ -683,7 +682,7 @@ export default function App() {
           ) : (
             <span className="role-live">
               <i />
-              {live.host ? 'Host' : 'Audience'} · Live
+              {live.host ? 'Host' : alias} · {live.name||'Live'}
             </span>
           )}
           <div className="entry">
@@ -693,8 +692,7 @@ export default function App() {
                 <button
                   className="join"
                   onClick={() => {
-                    setJoining(true);
-                    setNotice(null);
+                    location.assign(location.pathname);
                   }}
                 >
                   Join live <ArrowRight size={15} />
@@ -838,13 +836,13 @@ export default function App() {
           </div>
         )}
         {!host&&deck&&<PersonalPDF deck={deck} notes={notes}/>}
-        {view==='closing'&&<Closing {...{config,deck,edits,pending,closed,finish}} initial={pushId} live={!!live} clusters={aggregation.clusters}
+        {view==='closing'&&<Closing {...{config,deck,edits,pending,closed,finish}} review={()=>show('review')} initial={pushId} live={!!live} clusters={aggregation.clusters}
          onExit={()=>{if(deck)updateSource(page);else publish(null);show('host')}}
          send={(n,card)=>{if(deck)publish({page:n,url:deck.url,count:deck.count,key:deck.key,slot:deck.slot,edits,card});else publish(null,card)}}/>}
         {!host&&view!=='pack'&&reports.length>0&&<div className="reports"><strong>Only visible to you · Excluded from Q&A and packs</strong>{reports.map(s=><GuardDetail key={s.id} guard={s.guard}/>)}</div>}
         {view === 'notes' && (
           <div className="notebook-wrap">
-            <Notes
+            <Notes named={!!live?.name}
               {...{ notes, busy, closed }}
               save={saveNotes}
               live={!!live}
@@ -959,7 +957,7 @@ export default function App() {
                 Host <span>主催者</span> · {config.title}
               </div>
               <div className="between host-title">
-                <h1>Live room</h1>
+                <h1>{live?.name||'Live room'}</h1>
                 <button className="btn btn-primary" disabled={opening} onClick={()=>ending()}>Closing Q&A <ArrowRight size={16}/></button>
               </div>
               <p className="quiet intro">Keep presenting. Loopback groups questions and prepares answers for the end of your talk.</p>
@@ -1002,7 +1000,8 @@ export default function App() {
               ) : (
                 <Stage slides={slides} editDeck={() => show('editor')} />
               )}
-              <HostTools
+              {live?.name&&<Passes passcode={passcode}/>}
+              <HostTools roomName={live?.name}
                 talks={baseConfig.talks}
                 restore={(s) => connect(s.url, s, true)}
                 key={deck?.key || 'room'}
@@ -1032,7 +1031,7 @@ export default function App() {
                   Behind the scenes · Room activity <ChevronDown size={14} />
                 </summary>
                 <p>
-                  {submissions.length} received · {blocked} held ·{' '}
+                  {submissions.length+held} received · {blocked} held ·{' '}
                   {submissions.filter((s) => s.guard.guard_action === 'mask_and_allow').length} masked
                 </p>
                 <p>
@@ -1057,6 +1056,7 @@ export default function App() {
                       : 'Direct Gemini model calls'}
                   </p>
                 )}
+                <p>Voice questions use Gemini transcription. Decisions screens each submission. The Aggregator drafts answers using available page context, then routing calls run in parallel across themes. This is the swarm workflow. Audio wrap-ups are optional in the Q&A editor.</p>
                 <details>
                   <summary>Model calls · {usage.length}</summary>
                   {usage.map((u, i) => (
@@ -1068,21 +1068,6 @@ export default function App() {
                     </p>
                   ))}
                 </details>
-                {submissions
-                  .filter((s) => s.guard.guard_action !== 'quarantine_host_only')
-                  .map((s) => (
-                    <p key={s.id}>
-                      <b>{s.alias}</b> · {s.guard.model} · {s.guard.latencyMs} ms
-                      <br />
-                      {s.sanitizedInput}
-                      <br />
-                      <small>
-                        Harassment {Math.round(s.guard.is_hate_or_harassment * 100)}% · PII{' '}
-                        {Math.round(s.guard.has_pii_or_sensitive * 100)}% · Injection{' '}
-                        {Math.round(s.guard.is_prompt_injection * 100)}%
-                      </small>
-                    </p>
-                  ))}
               </details>
             </div>
           </div>
@@ -1112,52 +1097,15 @@ export default function App() {
         )}
         {view === 'review' && (
           <Suspense fallback={<p>Opening review…</p>}>
-            <Review
-              insertion={insertion}
-              slides={slides}
-              rewrite={live ? rewriteLayer : undefined}
-              reply={(ids, value) => edit(ids, 'reply', value)}
-              key={(deck?.key || config.eventId) + mode}
-              {...{ config, deck, edits, page, submissions, passcode, pending, pushId, closed, finish }}
-              onUsage={track}
-              clusters={aggregation.clusters}
-              onPresent={(frame, layers) => {
-                if (!deck) {
-                  if (live && frame.slide)
-                    publish(null, {
-                      label: frame.slide.badge,
-                      title: frame.slide.title,
-                      bullets: frame.slide.bullets,
-                    });
-                  return;
-                }
-                setPage(frame.page);
-                if (live)
-                  publish({
-                    key: deck.key,
-                    slot: deck.slot,
-                    count: deck.count,
-                    url: deck.url,
-                    page: frame.page,
-                    edits: layers,
-                    card: frame.slide
-                      ? {
-                          label: frame.slide.badge,
-                          title: frame.slide.title,
-                          bullets: frame.slide.bullets,
-                        }
-                      : undefined,
-                  });
-              }}
-            />
+            <Review key={deck?.key||"agenda"} {...{deck,passcode,config,edits}} clusters={aggregation.clusters} onUsage={track} />
           </Suspense>
         )}
         {view === 'editor' && (
           <>
             <div className="between editor-heading">
               <h1>Slide editor</h1>
-              <button className="btn" onClick={() => openReview()}>
-                Review combined deck
+              <button className="btn" onClick={() => show('review')}>
+                Review deck
               </button>
               {deck ? (
                 <button className="link" onClick={() => setQaEditor(!qaEditor)}>
@@ -1183,7 +1131,6 @@ export default function App() {
               />
             ) : (
               <SlidesTab
-                insert={deck ? (s) => openReview(undefined, s) : undefined}
                 {...{ config, mode, slides, busy, mcAudio, lastAiSummary }}
                 initialTalk={deck ? pageId(deck, page) : undefined}
                 onChangeSlides={updateSlidesWithUndo}

@@ -63,7 +63,7 @@ function Source({deck,page}:{deck:Deck;page:number}){
  useEffect(()=>{let active=true;renderPage(deck.pdf,page,1440).then(c=>{if(!active||!ref.current)return;ref.current.width=c.width;ref.current.height=c.height;ref.current.getContext('2d')!.drawImage(c,0,0)}).catch(()=>{});return()=>{active=false}},[deck,page])
  return <canvas ref={ref} aria-label={'Source page '+page}/>
 }
-export function Closing({config,clusters,deck,edits,pending,live,initial,onExit,send,finish,closed}:{config:EventConfig;clusters:QuestionCluster[];deck?:Deck;edits:PageEdits;pending:boolean;live:boolean;initial?:string;onExit:()=>void;send:(page:number,card?:StageState['card'])=>void;finish:()=>Promise<void>;closed:boolean}){
+export function Closing({review,config,clusters,deck,edits,pending,live,initial,onExit,send,finish,closed}:{review:()=>void;config:EventConfig;clusters:QuestionCluster[];deck?:Deck;edits:PageEdits;pending:boolean;live:boolean;initial?:string;onExit:()=>void;send:(page:number,card?:StageState['card'])=>void;finish:()=>Promise<void>;closed:boolean}){
  const topics=stageTopics(clusters,config)
  const [focus,pick]=useState(initial),[source,show]=useState(false),[full,expand]=useState(true)
  const [deadline,timer]=useState(0),[sec,tick]=useState(0),[status,say]=useState('')
@@ -100,7 +100,7 @@ export function Closing({config,clusters,deck,edits,pending,live,initial,onExit,
  <button onClick={()=>expand(!full)}>{full?'Exit':'Present'} {full?<X size={16}/>:<Maximize size={16}/>}</button></div>
  </div>
  <div className="wrap-actions"><div><h2>Closing Q&A</h2><p>{topics.length} topics · Updated automatically. Choose any topic to discuss aloud.</p></div>
- <button className="btn" onClick={()=>downloadBlob(digest(clusters,submissionConfig(config,clusters.map(c=>c.talkId))),'host-digest.md','text/markdown')}>Host digest</button>
+ <button className="btn" onClick={review}>Review deck</button><button className="btn" onClick={()=>downloadBlob(digest(clusters,submissionConfig(config,clusters.map(c=>c.talkId))),'host-digest.md','text/markdown')}>Host digest</button>
  {deck&&<button className="btn" onClick={exportDeck}>PDF + closing Q&A · {deck.count+topics.length} pages</button>}
  <button className="btn btn-primary" disabled={pending} onClick={finish}>{closed?'Reopen event':'End event & start packs'}</button></div>
  {status&&<p>{status}</p>}
