@@ -1,7 +1,7 @@
 import type { EventConfig } from '../types.ts';
 
 // Public topic labels and original rehearsal prompts. No document text or file IDs.
-const topics = [
+export const audioTopics = [
   'AI audio overview',
   'Speaker introduction',
   'Audio model choices',
@@ -92,7 +92,7 @@ export function pageConfig(base: EventConfig, s: Source) {
     taglineJa: '質問',
     talks: Array.from({ length: s.count }, (_, i) => {
       const badge = 'Slide ' + (i + 1);
-      const topic = audio ? topics[i] : badge;
+      const topic = audio ? audioTopics[i] : badge;
       return {
         id: pageId(s, i + 1),
         badge,

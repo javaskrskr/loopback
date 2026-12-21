@@ -1,10 +1,53 @@
-# loopback
+<p align="center">
+  <a href="https://loopback-qa.vercel.app/"><img src="public/loopback-preview.jpg" width="100%" alt="Loopback. Who wrote slide 32? Live audience Q&amp;A in English and Japanese."></a>
+</p>
 
-Turn English and Japanese meetup questions into moderated Q&A, projector slides and a personal weekend project. Try the recorded Tokyo meetup first. Replay works without a Gemini key.
+<p align="center">
+  <strong><a href="https://loopback-qa.vercel.app/">Try Loopback</a></strong> &nbsp; · &nbsp;
+  <a href="https://loopback-qa.vercel.app/Loopback.mp4">Watch the 42-second demo</a> &nbsp; · &nbsp;
+  <a href="https://loopback-qa.vercel.app/#closing">Go straight to slide 32</a>
+</p>
 
-**[Wire up AI Studio and publish Loopback](AI_STUDIO.md)** · [Event settings](event.config.json) · [Recorded run](src/data/demo-snapshot.json) · [MIT license](LICENSE) · [Open-source readiness](OPEN_SOURCE_READINESS.md)
+<p align="center">
+  <a href="https://github.com/javaskrskr/loopback/actions/workflows/ci.yml"><img src="https://github.com/javaskrskr/loopback/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-99e5d3"></a>
+  <a href="https://github.com/javaskrskr/loopback/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/javaskrskr/loopback?include_prereleases&amp;color=9ebfff"></a>
+</p>
 
-[![CI](https://github.com/javaskrskr/loopback/actions/workflows/ci.yml/badge.svg)](https://github.com/javaskrskr/loopback/actions/workflows/ci.yml) · [Releases](https://github.com/javaskrskr/loopback/releases) · [Contribute](CONTRIBUTING.md) · [Conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability](SECURITY.md) · [Demo assets](ASSETS.md)
+# Loopback
+
+The speaker brings 31 slides. The audience writes the last one.
+
+Loopback groups questions as people ask them. Press Next at the end of a talk and the closing slide shows the top questions, short answers and the slides that prompted them. The speaker can present in English while attendees read along in Japanese.
+
+[Run locally](#run-on-your-laptop) · [Docker](#try-the-docker-replay) · [Set up a live event](AI_STUDIO.md) · [Architecture](#architecture) · [Contribute](CONTRIBUTING.md)
+
+## Try it in a minute
+
+1. Open the [audience view](https://loopback-qa.vercel.app/#demo) on slide 5. Click **Try a Japanese question**, then **Send**.
+2. Switch to **Host** in the same tab. Two people have now asked about switching languages mid-sentence. Open **Slide 32** to see their question in English.
+3. Exit the slideshow and return to **Audience**. Choose **日本語** and preview the Q&A. Open **My Build Pack** to take the question home as a project prompt.
+
+| Ask on slide 5 | Read the answer in Japanese | Take home a Build Pack |
+| :---: | :---: | :---: |
+| [![Question composed in Japanese](docs/media/question.jpg)](https://loopback-qa.vercel.app/#demo) | [![Japanese closing slide](docs/media/japanese.jpg)](https://loopback-qa.vercel.app/#closing) | [![Project prompt and starter](docs/media/pack.jpg)](https://loopback-qa.vercel.app/#pack) |
+
+The public demo runs in your browser with an original practice deck and sample answers. It requires no account or API key. The example button matches a prepared question. New text stays local and receives no live AI translation.
+
+## What the speaker sees
+
+[![Host overview with the grouped audience questions and draft answers on slide 32](docs/media/closing.jpg)](https://loopback-qa.vercel.app/#closing)
+
+Open a topic to discuss it aloud or jump back to its source. After the talk, save a revised deck with the original pages intact. [See the host controls](docs/media/host.jpg).
+
+| | Public demo | Self-hosted live event |
+| --- | --- | --- |
+| Slides | 31-page listening lab or local PDF | Shared PDF and synchronized stage |
+| Audience | Switch roles in one tab | Named rooms and individual guest passes |
+| Answers | Prepared bilingual examples | Gemini moderation, grouping and slide context |
+| Build Pack | Local comparison project | Opt-in generation and optional verified email |
+
+To reproduce the static site, run `npm ci` and `npm run build:demo`, then serve `.loopback-local/site/` over HTTP. The walkthrough links to the [hosted MP4](https://loopback-qa.vercel.app/Loopback.mp4), distributed separately from the source. The standard build below includes the server and a recorded meetup.
 
 ## Try the Docker replay
 
@@ -113,7 +156,7 @@ The replay keeps the measured usage and latency. Demo contact details were redac
 
 [The workflow smoke test](scripts/smoke-workflow.mjs) exercised a synthetic chart and a bilingual question through Gemini page analysis, Collector, Decision 2 moderation and routing, Hydrogen aggregation, a managed slide proposal, saved revision, host reply, opt-in brief and starter. The managed result reported `antigravity-preview-09-2026`. Tracked model usage for that run was about USD 0.13, a lower bound excluding probes, auxiliary guard calls, sandbox and infrastructure. No balance was confirmed. The 18-item recording above was preserved.
 
-The offline suite covers 31 cases, including simulated Responses from Google and Resend, ownership, queue cancellation, late replies and revision conflicts. A separate Redis test uses an isolated event. A local 31-page rehearsal opened the overview at page 32 with 16 optional detail cards. A 10-page test produced an 11-page PDF by default. A separate two-browser check used synthetic slides and simulated Google responses for live routing, post-event packs and deck edits. Delivery and Cloud Tasks have no production verification yet. Avoid claiming successful delivery based on a preview or provider acceptance.
+The offline suite covers 32 cases, including simulated Responses from Google and Resend, ownership, queue cancellation, late replies and revision conflicts. A separate Redis test uses an isolated event. A local 31-page rehearsal opened the overview at page 32 with 16 optional detail cards. A 10-page test produced an 11-page PDF by default. A separate two-browser check used synthetic slides and simulated Google responses for live routing, post-event packs and deck edits. Delivery and Cloud Tasks have no production verification yet. Avoid claiming successful delivery based on a preview or provider acceptance.
 
 ## Hosting
 
@@ -171,3 +214,9 @@ LOOPBACK_MANAGED=true node --env-file=.env scripts/smoke-live.mjs
 node --env-file=.env scripts/smoke-workflow.mjs
 npm run seed:run
 ```
+
+## Project links
+
+[Event settings](event.config.json) · [Recorded run](src/data/demo-snapshot.json) · [Demo assets](ASSETS.md) · [Release notes](CHANGELOG.md) · [Open-source readiness](OPEN_SOURCE_READINESS.md)
+
+[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Private security reports](SECURITY.md) · [MIT license](LICENSE)

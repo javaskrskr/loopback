@@ -14,6 +14,11 @@
 !src/**
 !public/
 !public/mc-wrapup.wav
+!public/favicon.svg
+!public/favicon.ico
+!public/favicon-32.png
+!public/apple-touch-icon.png
+!public/loopback-preview.jpg
 **/.env*
 **/*.pdf
 **/*.pptx

@@ -153,7 +153,7 @@ export function Connect({
         <button className="link" type="button" onClick={() => choose(undefined)}>
           Remove file
         </button>
-      ) : (
+      ) : import.meta.env.MODE === 'demo' ? null : (
         <label>
           Or use a Google Drive PDF
           <input
@@ -211,7 +211,9 @@ export function Connect({
   );
   return active ? (
     <details className="settings change-deck">
-      <summary>Change slides · PDF or Google Drive</summary>
+      <summary>
+        Change slides · {import.meta.env.MODE === 'demo' ? 'Local PDF' : 'PDF or Google Drive'}
+      </summary>
       {body}
     </details>
   ) : (

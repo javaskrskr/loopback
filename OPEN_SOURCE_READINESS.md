@@ -23,7 +23,7 @@ Loopback publishes its source under the [MIT license](LICENSE), an [OSI-approved
 
 ## Local verification
 
-The baseline at [28f3f6d](https://github.com/javaskrskr/loopback/tree/28f3f6d36d16f012f7968708e9bfcc7421e4da677b63055de0b7ec019595ef5b) passed 22 tests in a fresh archive. The redesign passed 31 offline tests, the TypeScript and production builds, a replay server check and a Docker startup check. Browser rehearsals use separate local fixtures. They are outside the GitHub Actions suite.
+The baseline at [28f3f6d](https://github.com/javaskrskr/loopback/tree/28f3f6d36d16f012f7968708e9bfcc7421e4da677b63055de0b7ec019595ef5b) passed 22 tests in a fresh archive. The demo update passed 32 offline tests, the TypeScript and production builds, a replay server check and a Docker startup check. Browser rehearsals use separate local fixtures. They are outside the GitHub Actions suite.
 
 ### Rehearsal checklist for the redesign
 

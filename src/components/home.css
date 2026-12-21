@@ -284,6 +284,16 @@
 .invitation .recover-link {
   margin: auto;
 }
+.invitation .demo-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+}
+.invitation .demo-links .recover-link {
+  margin: 0;
+  text-decoration: none;
+}
 .landing .recover-link:hover {
   text-decoration: underline;
 }

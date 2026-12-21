@@ -23,6 +23,7 @@ import { Brand, loopPath } from './Brand';
 import { Tour, type DemoView } from './Tour';
 import type { BuildBrief } from '../types';
 import { Recovery } from './Audience';
+const sandbox = import.meta.env.MODE === 'demo';
 const repo = 'https://github.com/javaskrskr/loopback';
 
 function LightLoop() {
@@ -285,11 +286,13 @@ export function Home({
   const hash = new URLSearchParams(location.hash.slice(1));
   const params = new URLSearchParams(location.search);
   const [mode, set] = useState(
-    hash.has('room')
-      ? 'guest'
-      : ['host', 'guest'].includes(params.get('role') || '')
-        ? params.get('role')!
-        : '',
+    sandbox
+      ? ''
+      : hash.has('room')
+        ? 'guest'
+        : ['host', 'guest'].includes(params.get('role') || '')
+          ? params.get('role')!
+          : '',
   );
   const [visible, reveal] = useState(false);
   const [name, room] = useState(
@@ -360,21 +363,42 @@ export function Home({
             <LightLoop />
             <div className="headline">
               <div className="kicker">
-                <i /> Live audience Q&A
+                <i /> {sandbox ? 'Interactive demo · English / 日本語' : 'Live audience Q&A'}
               </div>
               <h1>Let the talk flow.</h1>
               <p>Ask in English or Japanese. See the top questions and answers on the final slide.</p>
             </div>
             <div className="entry-actions">
-              <div className="actions">
-                <button className="primary" onClick={() => open('guest')}>
-                  Join as audience <ArrowRight size={19} />
-                </button>
-                <button onClick={() => open('host')}>Host an event</button>
-              </div>
-              <button className="recover-link" onClick={() => open('pack')}>
-                <FileDown size={16} /> Open my saved Build Pack
-              </button>
+              {sandbox ? (
+                <>
+                  <div className="actions">
+                    <button className="primary" onClick={() => demo('ask')}>
+                      Ask a question <ArrowRight size={19} />
+                    </button>
+                    <button onClick={() => demo('host')}>Try hosting</button>
+                  </div>
+                  <div className="demo-links">
+                    <button className="recover-link" onClick={() => demo('closing')}>
+                      See slide 32 <ArrowRight size={16} />
+                    </button>
+                    <a className="recover-link" href="https://loopback-qa.vercel.app/Loopback.mp4">
+                      Watch demo · 42s
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="actions">
+                    <button className="primary" onClick={() => open('guest')}>
+                      Join as audience <ArrowRight size={19} />
+                    </button>
+                    <button onClick={() => open('host')}>Host an event</button>
+                  </div>
+                  <button className="recover-link" onClick={() => open('pack')}>
+                    <FileDown size={16} /> Open my saved Build Pack
+                  </button>
+                </>
+              )}
             </div>
           </article>
         ) : mode === 'pack' ? (

@@ -28,6 +28,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node scripts/check-production.mjs
+      - if: matrix.node == 24
+        run: npm run build:demo
 
   container:
     runs-on: ubuntu-latest

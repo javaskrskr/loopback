@@ -6,6 +6,7 @@
   "description": "Open-source, reusable, bilingual (JP/EN) meetup Q&A, safety guard, live slide engine, and opt-in build brief pipeline powered by Gemini.",
   "scripts": {
     "dev": "vite",
+    "build:demo": "npm run typecheck && vite build --mode demo --outDir .loopback-local/site",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

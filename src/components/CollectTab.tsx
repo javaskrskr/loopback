@@ -8,6 +8,7 @@ interface CollectTabProps {
   closed: boolean;
   onDraft?: () => void;
   deckPage?: number;
+  example?: string;
   config: EventConfig;
   mode: 'replay' | 'live';
   alias: string;
@@ -24,6 +25,7 @@ export function CollectTab({
   closed,
   onDraft,
   deckPage,
+  example,
   config,
   mode,
   alias,
@@ -144,9 +146,11 @@ export function CollectTab({
               : 'デモでは質問例と回答例を確認できます。新しい質問は翻訳されません。'
           : privateOnly
             ? 'Only you can see it. The host cannot. Select it in My Build Pack to use it, or share a separate copy in My Notes.'
-            : deckPage
-              ? 'Ask in English or Japanese. Your question stays with this slide.'
-              : 'Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.'}
+            : import.meta.env.MODE === 'demo'
+              ? 'Practice with sample answers. New questions stay in this tab and aren’t translated.'
+              : deckPage
+                ? 'Ask in English or Japanese. Your question stays with this slide.'
+                : 'Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.'}
       </p>
       <div className="row categories">
         {['question', 'note', 'idea'].map((k, i) => (
@@ -196,6 +200,15 @@ export function CollectTab({
               ))}
             </select>
           </label>
+        )}
+        {example && !privateOnly && !text && (
+          <button className="link" type="button" onClick={() => setText(example)}>
+            {ja
+              ? '質問例を使う'
+              : /[ぁ-んァ-ヶ]/u.test(example)
+                ? 'Try a Japanese question'
+                : 'Try a sample question'}
+          </button>
         )}
         <textarea
           value={text}

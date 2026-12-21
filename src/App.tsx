@@ -44,7 +44,8 @@ import { Agenda, Questions, Stage, type Edit } from './components/Session';
 
 const snapshot = rawSnapshot as unknown as DemoSnapshot;
 type View = 'closing' | 'ask' | 'host' | 'pack' | 'editor' | 'notes' | 'review';
-const joinToken = location.hash.match(/^#join=([a-z0-9]{10})$/)?.[1] || '';
+const sandbox = import.meta.env.MODE === 'demo';
+const joinToken = sandbox ? '' : location.hash.match(/^#join=([a-z0-9]{10})$/)?.[1] || '';
 const initialRole =
   location.hash === '#host'
     ? 'host'
@@ -162,7 +163,9 @@ export default function App() {
           tryQuestion(
             text,
             pageId(source, +p),
-            i === 0 ? snapshot.eventConfig.demoAliases[0] : 'guest-' + p,
+            i === 0 && (!sandbox || view === 'pack')
+              ? snapshot.eventConfig.demoAliases[0]
+              : 'guest-' + p,
             cfg,
             'sample-' + pageId(source, +p),
           ),
@@ -213,7 +216,9 @@ export default function App() {
     setOpening(true);
     setNotice(null);
     try {
-      const next = input ? await openDeck(input, passcode, shared?.slot || slot) : undefined;
+      const sample = sandbox && input === 'sample';
+      const file = sample ? await (await import('./utils/rehearsal')).rehearsalDeck() : input;
+      const next = file ? await openDeck(file, passcode, shared?.slot || slot) : undefined;
       if (next && live?.host && typeof input !== 'string') next.url = await uploadDeck(next, passcode);
       if (next && live?.host && !shared) {
         const excerpts: string[] = [];
@@ -257,7 +262,7 @@ export default function App() {
           ? JSON.parse(sessionStorage.getItem('loopback-pages-' + next.key) || 'null')
           : null;
       const nextEdits = shared?.edits || saved?.edits || {};
-      const n = shared?.page || saved?.page || 1;
+      const n = shared?.page || saved?.page || (sample ? 5 : 1);
       setPreview(false);
       setDeck(next);
       setPin(0);
@@ -292,7 +297,10 @@ export default function App() {
     }
   }
   useEffect(() => {
-    if (!home && !live && initialUrl) void connect(initialUrl);
+    if (!home && !live) {
+      if (sandbox) void connect('sample');
+      else if (initialUrl) void connect(initialUrl);
+    }
     return () => {
       requestId.current++;
     };
@@ -344,6 +352,7 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (sandbox) return;
     fetchHealth()
       .then(setHealth)
       .catch(() => {});
@@ -525,7 +534,27 @@ export default function App() {
         item = demo.item;
         if (input.kind === 'idea' || input.kind === 'note') item.kind = input.kind;
         if (!demo.held) {
-          const result = { ...aggregation, clusters: [demo.cluster, ...aggregation.clusters] };
+          const match =
+            sandbox &&
+            aggregation.clusters.find(
+              (c) =>
+                c.talkId === item.talkId &&
+                c.id.startsWith('sample-') &&
+                [c.canonicalQuestion, c.canonicalQuestionJa].includes(item.sanitizedInput),
+            );
+          const clusters = match
+            ? aggregation.clusters.map((c) => {
+                if (c !== match) return c;
+                const aliases = [...new Set([...c.askedByAliases, name])];
+                return {
+                  ...c,
+                  askedByAliases: aliases,
+                  askedByCount: aliases.length,
+                  sourceSubmissionIds: [...c.sourceSubmissionIds, item.id],
+                };
+              })
+            : [demo.cluster, ...aggregation.clusters];
+          const result = { ...aggregation, clusters };
           setAggregation(result);
           refreshDeck(result);
         }
@@ -545,7 +574,9 @@ export default function App() {
           'info',
           live
             ? 'Question received. We’ll update its destination here.'
-            : 'Added to the demo stage. Switch to Host to see it.',
+            : sandbox
+              ? 'Switch to Host and open slide 32 to see the top questions.'
+              : 'Added to the demo stage. Switch to Host to see it.',
         );
       if (deck) setPin(0);
       return true;
@@ -802,7 +833,7 @@ export default function App() {
                     location.assign(location.pathname);
                   }}
                 >
-                  Join live <ArrowRight size={15} />
+                  {sandbox ? 'Home' : 'Join live'} <ArrowRight size={15} />
                 </button>
               </>
             ) : (
@@ -1066,6 +1097,7 @@ export default function App() {
                 onDraft={live && deck && !pin ? () => setPin(page) : undefined}
                 talkId={deck ? pageId(deck, activePage) : talkId}
                 deckPage={deck ? activePage : undefined}
+                example={sandbox && deck?.key.startsWith('audio-') ? examples[activePage] : undefined}
                 onSubmitText={(talkId, rawInput, kind) => send({ talkId, rawInput, kind })}
                 onSubmitAudio={async (talkId, audioBase64, audioMimeType) => {
                   await send({ talkId, audioBase64, audioMimeType });
@@ -1231,7 +1263,11 @@ export default function App() {
               <div className="between sync">
                 <span>
                   <i />
-                  {pending ? 'Grouping questions…' : 'Live Q&A updates automatically'}
+                  {sandbox
+                    ? 'Rehearsal · sample answers'
+                    : pending
+                      ? 'Grouping questions…'
+                      : 'Live Q&A updates automatically'}
                 </span>
                 {paused && (
                   <button className="link" onClick={resume}>

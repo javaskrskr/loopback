@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="ice" x2=".9" y2=".35">
+      <stop stop-color="#63ecff"/>
+      <stop offset=".55" stop-color="#f2fcff"/>
+      <stop offset="1" stop-color="#8faaff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#091435"/>
+  <path transform="translate(32 32) rotate(-19) scale(.052 .065) translate(-500 -250)"
+    d="M500 250 C398 110 322 52 220 52 C114 52 48 139 48 250 C48 361 114 448 220 448 C322 448 398 390 500 250 C602 110 678 52 780 52 C886 52 952 139 952 250 C952 361 886 448 780 448 C678 448 602 390 500 250Z" fill="none" stroke="url(#ice)" stroke-width="143"/>
+</svg>

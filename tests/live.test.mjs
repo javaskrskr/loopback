@@ -269,6 +269,14 @@ test('Recorded Japanese and English questions with the same intent reached one b
   assert.match(answerFor(question, topic), /ローカル|オフライン/);
 });
 
+test('Public demo builds a stable local PDF with 31 slides and no source deck', async () => {
+  const { rehearsalDeck } = await import('../src/utils/rehearsal.ts');
+  const { PDFDocument } = await import('pdf-lib');
+  const first = await (await rehearsalDeck()).arrayBuffer();
+  assert.equal((await PDFDocument.load(first)).getPageCount(), 31);
+  assert.deepEqual(first, await (await rehearsalDeck()).arrayBuffer());
+});
+
 test('The 31-page rehearsal has English questions and bilingual answers before opening a topic', () => {
   const source = { ...stage, key: 'audio-0123456789abcdef', count: 31 };
   const event = pageConfig(loadEventConfig(), source);
