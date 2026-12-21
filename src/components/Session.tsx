@@ -1,12 +1,5 @@
 import { useState } from 'react';
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Maximize,
-  MessageCircle,
-  X,
-} from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Maximize, MessageCircle, X } from 'lucide-react';
 import type { EventConfig, QuestionCluster, RouteLane, SlideItem, Submission } from '../types';
 
 export const routes = {
@@ -104,7 +97,7 @@ export function Questions({
   highlight,
   edit,
 }: {
-  jump?:(id:string)=>void;
+  jump?: (id: string) => void;
   items: Submission[];
   clusters: QuestionCluster[];
   config: EventConfig;
@@ -124,7 +117,14 @@ export function Questions({
           <article key={s.id} className={highlight === s.id ? 'recent' : ''}>
             <div className="between">
               <small>
-                {jump && config.talks.some(t=>t.id===s.talkId)?<button className="link" onClick={()=>jump(s.talkId)}>{config.talks.find(t=>t.id===s.talkId)?.badge} · {config.talks.find(t=>t.id===s.talkId)?.title}</button>:config.talks.find(t=>t.id===s.talkId)?.badge||'Earlier session'}{' '}
+                {jump && config.talks.some((t) => t.id === s.talkId) ? (
+                  <button className="link" onClick={() => jump(s.talkId)}>
+                    {config.talks.find((t) => t.id === s.talkId)?.badge} ·{' '}
+                    {config.talks.find((t) => t.id === s.talkId)?.title}
+                  </button>
+                ) : (
+                  config.talks.find((t) => t.id === s.talkId)?.badge || 'Earlier session'
+                )}{' '}
                 {s.guard.guard_action === 'mask_and_allow' && ' · Details hidden'}
               </small>
               {c ? (
@@ -150,13 +150,7 @@ export function Questions({
   );
 }
 
-export function Stage({
-  slides,
-  editDeck,
-}: {
-  slides: SlideItem[];
-  editDeck: () => void;
-}) {
+export function Stage({ slides, editDeck }: { slides: SlideItem[]; editDeck: () => void }) {
   const [full, setFull] = useState(false);
   const [page, setPage] = useState(0);
   const visible = slides.filter(
@@ -181,14 +175,14 @@ export function Stage({
           if (e.key === 'ArrowLeft') setPage(Math.max(0, idx - 1));
         }}
       >
-          <div className="screen">
-            <small>{slide?.badge || 'LIVE Q&A'}</small>
-            <h3>{slide?.title || 'Waiting for questions'}</h3>
-            <span>{slide?.titleJa}</span>
-            {active.map((b, i) => (
-              <p key={i}>{b}</p>
-            ))}
-          </div>
+        <div className="screen">
+          <small>{slide?.badge || 'LIVE Q&A'}</small>
+          <h3>{slide?.title || 'Waiting for questions'}</h3>
+          <span>{slide?.titleJa}</span>
+          {active.map((b, i) => (
+            <p key={i}>{b}</p>
+          ))}
+        </div>
         <div className="between player">
           {visible.length > 0 ? (
             <div className="row">

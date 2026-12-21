@@ -1,5 +1,5 @@
-import {deckChunk,validStage} from './deck.ts'
-import {numberOf, type StageState} from '../src/utils/pages.ts'
+import { deckChunk, validStage } from './deck.ts';
+import { numberOf, type StageState } from '../src/utils/pages.ts';
 import {
   buildSlidesFromClusters,
   getModels,
@@ -23,7 +23,7 @@ import {
 } from './room.ts';
 import type { QuestionCluster } from '../src/types.ts';
 
-export const routes = ['deck','health', 'room', 'submit', 'aggregate', 'slides', 'build-pack', 'tts'];
+export const routes = ['deck', 'health', 'room', 'submit', 'aggregate', 'slides', 'build-pack', 'tts'];
 const validAlias = (s: unknown) => typeof s === 'string' && /^[\p{L}\p{N}_-]{1,32}$/u.test(s);
 const validString = (s: unknown, limit: number) =>
   typeof s === 'string' && s.trim() && s.length <= limit;
@@ -57,9 +57,12 @@ export function handler(route: string) {
           passcodeRequired: true,
         });
       }
-      if(route==='deck'){
-        try{return ok(await deckChunk(req.body?.id,req.body?.index))}
-        catch{return fail(400,'Drive PDF unavailable. Use a downloadable PDF up to 24 MB.')}
+      if (route === 'deck') {
+        try {
+          return ok(await deckChunk(req.body?.id, req.body?.index));
+        } catch {
+          return fail(400, 'Drive PDF unavailable. Use a downloadable PDF up to 24 MB.');
+        }
       }
       if (!liveConfigured)
         return fail(503, 'Live mode needs a server key, a private host code and a configured room.');
@@ -74,10 +77,11 @@ export function handler(route: string) {
         return fail(400, 'Join the event first.');
       switch (route) {
         case 'room': {
-          if(body.action==='present'){
-            if(!host)return fail(403,'Host access required.')
-            if(body.stage!==null&&!validStage(body.stage))return fail(400,'Invalid slide or too many edits.')
-            await saveOverride(['current'],'stage',JSON.stringify(body.stage))
+          if (body.action === 'present') {
+            if (!host) return fail(403, 'Host access required.');
+            if (body.stage !== null && !validStage(body.stage))
+              return fail(400, 'Invalid slide or too many edits.');
+            await saveOverride(['current'], 'stage', JSON.stringify(body.stage));
           }
           if (body.action === 'sync') await syncRoom(runAggregationAndDecisions);
           if (body.action === 'override') {
@@ -114,17 +118,21 @@ export function handler(route: string) {
               return fail(400, 'Invalid question edit.');
             await saveOverride(ids, field, value);
           }
-          const current=await readRoom()
+          const current = await readRoom();
           return ok({
-            host,stage:JSON.parse(current.overrides['stage:current']||'null'),
+            host,
+            stage: JSON.parse(current.overrides['stage:current'] || 'null'),
             ...roomView(current, owner, host),
             original: host ? process.env.ORIGINAL_DECK_URL : undefined,
           });
         }
         case 'submit': {
-          const stage:StageState|null=JSON.parse((await readRoom()).overrides['stage:current']||'null')
-          if(typeof body.talkId!=='string')return fail(400,'Choose a slide or talk.')
-          if(stage && !numberOf(body.talkId,stage))return fail(409,'The presentation changed. Choose a slide again.')
+          const stage: StageState | null = JSON.parse(
+            (await readRoom()).overrides['stage:current'] || 'null',
+          );
+          if (typeof body.talkId !== 'string') return fail(400, 'Choose a slide or talk.');
+          if (stage && !numberOf(body.talkId, stage))
+            return fail(409, 'The presentation changed. Choose a slide again.');
           if (
             !validAlias(body.alias) ||
             (!stage && body.talkId !== '' && !config.talks.some((t) => t.id === body.talkId))

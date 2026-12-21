@@ -1,6 +1,6 @@
-import {Connect,PdfEditor,Viewer} from './components/Presentation';
-import {openDeck,type Deck} from './utils/pdf';
-import {examples,numberOf,pageId,pageConfig,type PageEdits,type StageState} from './utils/pages';
+import { Connect, PdfEditor, Viewer } from './components/Presentation';
+import { openDeck, type Deck } from './utils/pdf';
+import { examples, numberOf, pageId, pageConfig, type PageEdits, type StageState } from './utils/pages';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, LogOut, PackageOpen, X } from 'lucide-react';
 import rawSnapshot from './data/demo-snapshot.json';
@@ -68,107 +68,151 @@ export default function App() {
   const version = useRef(0);
   const currentSlides = useRef(snapshot.deck.slides);
   const [paused, setPaused] = useState(false);
- const [deck,setDeck]=useState<Deck>()
- const [page,setPage]=useState(1)
- const [pin,setPin]=useState(0)
- const [edits,setEdits]=useState<PageEdits>({})
- const [opening,setOpening]=useState(false)
- const [qaEditor,setQaEditor]=useState(false)
- const [roomStage,setRoomStage]=useState<StageState|null>(null)
- const requestId=useRef(0)
- const syncVersion=useRef(0)
- const outbox=useRef(Promise.resolve())
- const activePage=pin||page
- const config=deck?pageConfig(baseConfig,deck):baseConfig
- const initialUrl=sessionStorage.getItem('loopback-pdf')??localStorage.getItem('loopback-drive')??localDeck
+  const [deck, setDeck] = useState<Deck>();
+  const [page, setPage] = useState(1);
+  const [pin, setPin] = useState(0);
+  const [edits, setEdits] = useState<PageEdits>({});
+  const [opening, setOpening] = useState(false);
+  const [qaEditor, setQaEditor] = useState(false);
+  const [roomStage, setRoomStage] = useState<StageState | null>(null);
+  const requestId = useRef(0);
+  const syncVersion = useRef(0);
+  const outbox = useRef(Promise.resolve());
+  const activePage = pin || page;
+  const config = deck ? pageConfig(baseConfig, deck) : baseConfig;
+  const initialUrl =
+    sessionStorage.getItem('loopback-pdf') ?? localStorage.getItem('loopback-drive') ?? localDeck;
 
- function resetReplay(source?:Deck){
-  const cfg=source?pageConfig(snapshot.eventConfig,source):snapshot.eventConfig
-  const sample=source?.key.startsWith('audio-')?Object.entries(examples).map(([p,text],i)=>tryQuestion(text,pageId(source,+p),i===0?snapshot.eventConfig.demoAliases[0]:'guest-'+p,cfg)):[]
-  const result=source?{clusters:sample.map(s=>s.cluster),emergingThemes:[],usage:[],updatedAt:''}:snapshot.aggregation
-  setSubmissions(source?sample.map(s=>s.item):snapshot.submissions)
-  setAggregation(result)
-  setUsageLog(source?[]:snapshot.usageLog)
-  setHostSteer(source?'':snapshot.hostSteer)
-  setBriefs(source?[]:snapshot.briefs)
-  setMcAudio(source?undefined:snapshot.mcAudio)
-  setUndoStack([])
-  setPaused(false)
-  setHighlight('')
-  setTalkId('')
-  currentSlides.current=source?buildSlidesFromClusters(result.clusters,[],cfg):snapshot.deck.slides
-  setSlides(currentSlides.current)
- }
- function publish(next:StageState|null){
-  if(!live?.host)return
-  const seq=++syncVersion.current
-  version.current++
-  setRoomStage(next)
-  outbox.current=outbox.current.then(async()=>{
-   if(seq!==syncVersion.current)return
-   try{
-    await readRoom(passcode,{action:'present',stage:next})
-   }catch(e){
-    flash('error','Stage could not sync. Check the connection and try again.')
-   }
-  })
- }
- async function connect(input:string|File,shared?:StageState){
-  const seq=++requestId.current
-  setOpening(true)
-  setNotice(null)
-  try{
-   const next=input?await openDeck(input):undefined
-   if(seq!==requestId.current){next?.pdf.destroy();return}
-   if(shared&&(shared.key!==next?.key||shared.count!==next?.count))throw Error('The Drive PDF changed. Ask the host to reconnect it.')
-   const saved=next&&!live?JSON.parse(sessionStorage.getItem('loopback-pages-'+next.key)||'null'):null
-   const nextEdits=shared?.edits||saved?.edits||{}
-   const n=shared?.page||saved?.page||1
-   setDeck(next)
-   setPin(0);setPage(n);setEdits(nextEdits);setQaEditor(false)
-   if(!live){
-    sessionStorage.setItem('loopback-pdf',next?.url||'')
-    if(next?.url)localStorage.setItem('loopback-drive',next.url)
-    else localStorage.removeItem('loopback-drive')
-    resetReplay(next)
-   }else if(!shared){
-    publish(next?{key:next.key,count:next.count,url:next.url,page:n,edits:nextEdits}:null)
-    refreshDeck(aggregation,next?pageConfig(baseConfig,next):baseConfig,true)
-    setPaused(false)
-   }
-  }catch(e:any){if(seq===requestId.current)flash('error',e.message||'Could not load this PDF.')}
-  finally{if(seq===requestId.current)setOpening(false)}
- }
- useEffect(()=>{
-  if(initialUrl)void connect(initialUrl)
-  return ()=>{requestId.current++}
- },[])
- useEffect(()=>()=>{deck?.pdf.destroy()},[deck])
- useEffect(()=>{
-  if(!live)return
-  if(!roomStage){
-   if(!live.host){setDeck(undefined);setPin(0);requestId.current++;setOpening(false)}
-   return
+  function resetReplay(source?: Deck) {
+    const cfg = source ? pageConfig(snapshot.eventConfig, source) : snapshot.eventConfig;
+    const sample = source?.key.startsWith('audio-')
+      ? Object.entries(examples).map(([p, text], i) =>
+          tryQuestion(
+            text,
+            pageId(source, +p),
+            i === 0 ? snapshot.eventConfig.demoAliases[0] : 'guest-' + p,
+            cfg,
+          ),
+        )
+      : [];
+    const result = source
+      ? { clusters: sample.map((s) => s.cluster), emergingThemes: [], usage: [], updatedAt: '' }
+      : snapshot.aggregation;
+    setSubmissions(source ? sample.map((s) => s.item) : snapshot.submissions);
+    setAggregation(result);
+    setUsageLog(source ? [] : snapshot.usageLog);
+    setHostSteer(source ? '' : snapshot.hostSteer);
+    setBriefs(source ? [] : snapshot.briefs);
+    setMcAudio(source ? undefined : snapshot.mcAudio);
+    setUndoStack([]);
+    setPaused(false);
+    setHighlight('');
+    setTalkId('');
+    currentSlides.current = source
+      ? buildSlidesFromClusters(result.clusters, [], cfg)
+      : snapshot.deck.slides;
+    setSlides(currentSlides.current);
   }
-  if(deck?.key!==roomStage.key){
-   if(!opening)void connect(roomStage.url,roomStage)
-  }else if(!live.host){
-    setPage(roomStage.page);setEdits(roomStage.edits)
+  function publish(next: StageState | null) {
+    if (!live?.host) return;
+    const seq = ++syncVersion.current;
+    setRoomStage(next);
+    outbox.current = outbox.current.then(async () => {
+      if (seq !== syncVersion.current) return;
+      try {
+        await readRoom(passcode, { action: 'present', stage: next });
+      } catch (e) {
+        flash('error', 'Stage could not sync. Check the connection and try again.');
+      }
+    });
   }
- },[roomStage?.key,roomStage?.page,JSON.stringify(roomStage?.edits),deck?.key,live])
- function updateSource(n:number,layers=edits){
-  if(!deck||n<1||n>deck.count)return
-  setPage(n);setEdits(layers)
-  const state={page:n,edits:layers,url:deck.url,key:deck.key,count:deck.count}
-  if(live)publish(state)
-  else sessionStorage.setItem('loopback-pages-'+deck.key,JSON.stringify(state))
- }
- function jump(id:string){
-  if(!deck)return
-  const n=numberOf(id,deck)
-  if(n)host?updateSource(n):setPin(n)
-  window.scrollTo(0,0)
- }
+  async function connect(input: string | File, shared?: StageState) {
+    const seq = ++requestId.current;
+    setOpening(true);
+    setNotice(null);
+    try {
+      const next = input ? await openDeck(input) : undefined;
+      if (seq !== requestId.current) {
+        next?.pdf.destroy();
+        return;
+      }
+      if (shared && (shared.key !== next?.key || shared.count !== next?.count)) {
+        next?.pdf.destroy();
+        throw Error('The Drive PDF changed. Ask the host to reconnect it.');
+      }
+      const saved =
+        next && !live
+          ? JSON.parse(sessionStorage.getItem('loopback-pages-' + next.key) || 'null')
+          : null;
+      const nextEdits = shared?.edits || saved?.edits || {};
+      const n = shared?.page || saved?.page || 1;
+      setDeck(next);
+      setPin(0);
+      setPage(n);
+      setEdits(nextEdits);
+      setQaEditor(false);
+      if (!live) {
+        sessionStorage.setItem('loopback-pdf', next?.url || '');
+        if (next?.url && next.url !== localDeck) localStorage.setItem('loopback-drive', next.url);
+        else localStorage.removeItem('loopback-drive');
+        resetReplay(next);
+      } else if (!shared) {
+        publish(
+          next ? { key: next.key, count: next.count, url: next.url, page: n, edits: nextEdits } : null,
+        );
+        refreshDeck(aggregation, next ? pageConfig(baseConfig, next) : baseConfig, true);
+        setPaused(false);
+      }
+    } catch (e: any) {
+      if (seq === requestId.current) flash('error', e.message || 'Could not load this PDF.');
+    } finally {
+      if (seq === requestId.current) setOpening(false);
+    }
+  }
+  useEffect(() => {
+    if (initialUrl) void connect(initialUrl);
+    return () => {
+      requestId.current++;
+    };
+  }, []);
+  useEffect(
+    () => () => {
+      deck?.pdf.destroy();
+    },
+    [deck],
+  );
+  useEffect(() => {
+    if (!live) return;
+    if (!roomStage) {
+      if (!live.host) {
+        setDeck(undefined);
+        setPin(0);
+        requestId.current++;
+        setOpening(false);
+      }
+      return;
+    }
+    if (deck?.key !== roomStage.key) {
+      void connect(roomStage.url, roomStage);
+    } else if (!live.host) {
+      setPage(roomStage.page);
+      setEdits(roomStage.edits);
+    }
+  }, [roomStage?.key, roomStage?.page, JSON.stringify(roomStage?.edits), deck?.key, live]);
+  function updateSource(n: number, layers = edits) {
+    if (!deck || n < 1 || n > deck.count) return;
+    setPage(n);
+    setEdits(layers);
+    const state = { page: n, edits: layers, url: deck.url, key: deck.key, count: deck.count };
+    if (live) publish(state);
+    else sessionStorage.setItem('loopback-pages-' + deck.key, JSON.stringify(state));
+  }
+  function jump(id: string) {
+    if (!deck) return;
+    const n = numberOf(id, deck);
+    if (n) host ? updateSource(n) : setPin(n);
+    window.scrollTo(0, 0);
+  }
 
   useEffect(() => {
     fetchHealth()
@@ -182,6 +226,7 @@ export default function App() {
   }, [notice]);
 
   function show(next: View) {
+    if (next === 'host') setPin(0);
     setView(next);
     setNotice(null);
     window.scrollTo(0, 0);
@@ -208,14 +253,23 @@ export default function App() {
       usage: room.usage,
       updatedAt: room.updatedAt,
     };
-    if(!room.host||first)setRoomStage(room.stage)
+    if (!room.host || first) setRoomStage(room.stage);
     setSubmissions(room.submissions);
     setPending(room.pending);
     setAggregation(result);
-    if (room.host) refreshDeck(result, room.stage?pageConfig(health!.eventConfig,room.stage):health?.eventConfig, first);
+    if (room.host)
+      refreshDeck(
+        result,
+        !first && deck
+          ? config
+          : room.stage
+            ? pageConfig(health!.eventConfig, room.stage)
+            : health?.eventConfig,
+        first,
+      );
     if (first) {
       setHostSteer(room.hostSteer || '');
-      if (room.original) setOriginal(room.original);
+      if (room.host) setOriginal(room.original || deck?.url || initialUrl);
     }
   }
 
@@ -242,7 +296,7 @@ export default function App() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [live, busy, paused, mcAudio, retry,deck]);
+  }, [live, busy, paused, mcAudio, retry, deck]);
 
   async function join(e: React.FormEvent) {
     e.preventDefault();
@@ -250,8 +304,13 @@ export default function App() {
     setBusy(true);
     try {
       const room = await readRoom(code);
-      requestId.current++
-      setOpening(false);setDeck(undefined);setPage(1);setPin(0);setEdits({});setQaEditor(false)
+      requestId.current++;
+      setOpening(false);
+      setDeck(undefined);
+      setPage(1);
+      setPin(0);
+      setEdits({});
+      setQaEditor(false);
       setLive({ passcode: code, host: room.host });
       setAlias('builder-' + crypto.randomUUID().slice(0, 5));
       setJoining(false);
@@ -284,7 +343,7 @@ export default function App() {
     setNotice(null);
     version.current++;
     try {
-      if(deck && !numberOf(input.talkId,deck))throw Error('Choose a slide.')
+      if (deck && !numberOf(input.talkId, deck)) throw Error('Choose a slide.');
       const name = alias.trim();
       if (!/^[\p{L}\p{N}_-]{1,32}$/u.test(name))
         throw new Error('Use letters, digits, hyphens or underscores in your alias.');
@@ -314,7 +373,7 @@ export default function App() {
             ? 'Question received. We’ll update its destination here.'
             : 'Added to the demo stage. Switch to Host to see it.',
         );
-      if(deck)setPin(0)
+      if (deck) setPin(0);
       return true;
     } catch (err: any) {
       flash('error', err.message);
@@ -420,6 +479,37 @@ export default function App() {
     }
   }
 
+  async function rewriteLayer(page: number, text: string, instruction: string) {
+    if (!live?.host || !deck) return;
+    setBusy(true);
+    try {
+      const topic = config.talks[page - 1];
+      const res = await aiEditSlides({
+        passcode,
+        slides: [
+          {
+            id: 'caption',
+            type: 'custom',
+            talkId: topic.id,
+            badge: topic.badge,
+            title: text,
+            subtitle: topic.title,
+            bullets: [],
+            speakerNotes: '',
+          },
+        ],
+        instruction:
+          'Return a single slide. Write only its title as a short caption, at most 120 characters. Topic is in subtitle. ' +
+          instruction,
+      });
+      setUsageLog((list) => [...list, res.usage]);
+      return res.slides[0].title.slice(0, 200);
+    } catch (e: any) {
+      flash('error', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function handleGenerateMcAudio(script: string) {
     setBusy(true);
     setNotice(null);
@@ -547,7 +637,11 @@ export default function App() {
         </div>
       </header>
       <main className="wrap body">
-        {opening&&<p className="feedback" role="status">Opening presentation…</p>}
+        {opening && (
+          <p className="feedback" role="status">
+            Opening presentation…
+          </p>
+        )}
         {retry && (
           <div className="feedback error" role="status">
             Couldn’t update the room. Your submitted questions are saved.
@@ -610,29 +704,48 @@ export default function App() {
             <div>
               <CollectTab
                 {...{ config, mode, alias, setTalkId, busy }}
-                talkId={deck?pageId(deck,activePage):talkId} deckPage={deck?activePage:undefined}
+                onDraft={live && deck && !pin ? () => setPin(page) : undefined}
+                talkId={deck ? pageId(deck, activePage) : talkId}
+                deckPage={deck ? activePage : undefined}
                 onAliasChange={setAlias}
                 onSubmitText={(talkId, rawInput) => send({ talkId, rawInput })}
                 onSubmitAudio={async (talkId, audioBase64, audioMimeType) => {
                   await send({ talkId, audioBase64, audioMimeType });
                 }}
               />
-              <Questions jump={deck?jump:undefined} items={mine} clusters={aggregation.clusters} {...{ config, edit, highlight }} />
-              {(!deck||live)&&<button className="pack-link" onClick={() => show('pack')}>
-                <PackageOpen size={22} />
-                <span>
-                  My build pack<small>Turn your questions into a starter project</small>
-                </span>
-                <ArrowRight size={18} />
-              </button>}
+              <Questions
+                jump={deck ? jump : undefined}
+                items={mine}
+                clusters={aggregation.clusters}
+                {...{ config, edit, highlight }}
+              />
+              {(!deck || live) && (
+                <button className="pack-link" onClick={() => show('pack')}>
+                  <PackageOpen size={22} />
+                  <span>
+                    My build pack<small>Turn your questions into a starter project</small>
+                  </span>
+                  <ArrowRight size={18} />
+                </button>
+              )}
             </div>
-            {deck?<Viewer {...{deck,edits,slides,host}} page={activePage} talks={config.talks} go={setPin} follow={pin?()=>setPin(0):undefined}/>:<Agenda
-              {...{ config, talkId }}
-              choose={(id) => {
-                setTalkId(talkId === id ? '' : id);
-                document.querySelector('textarea')?.focus();
-              }}
-            />}
+            {deck ? (
+              <Viewer
+                {...{ deck, edits, slides, host }}
+                page={activePage}
+                talks={config.talks}
+                go={setPin}
+                follow={pin ? () => setPin(0) : undefined}
+              />
+            ) : (
+              <Agenda
+                {...{ config, talkId }}
+                choose={(id) => {
+                  setTalkId(talkId === id ? '' : id);
+                  document.querySelector('textarea')?.focus();
+                }}
+              />
+            )}
           </div>
         )}
         {view === 'host' && (
@@ -645,19 +758,43 @@ export default function App() {
               <p className="quiet intro">
                 {pending
                   ? 'Grouping new questions…'
-                  : deck&&!live?'Sample questions follow the deck. Select a slide number to present it.': paused
-                    ? 'Stage updates paused to protect your slide edits.'
-                    : 'Similar questions are grouped automatically. Change a destination or reply when needed.'}
+                  : deck && !live
+                    ? 'Sample questions follow the deck. Select a slide number to present it.'
+                    : paused
+                      ? 'Stage updates paused to protect your slide edits.'
+                      : 'Similar questions are grouped automatically. Change a destination or reply when needed.'}
               </p>
-              <TriageTab jump={deck?jump:undefined} current={deck?pageId(deck,page):undefined} key={deck?.key||'base'}
+              <TriageTab
+                jump={deck ? jump : undefined}
+                current={deck ? pageId(deck, page) : undefined}
+                key={deck?.key || 'base'}
                 {...{ config, mode, submissions, aggregation, hostSteer, busy, edit }}
                 onHostSteerChange={setHostSteer}
                 onReaggregate={handleReaggregate}
               />
             </div>
             <div className="sticky">
-              {deck?<Viewer {...{deck,edits,slides,page,host}} talks={config.talks} go={updateSource} edit={()=>{setQaEditor(false);show('editor')}}/>:<Stage slides={slides} editDeck={()=>show('editor')}/>}
-              <Connect key={original+(deck?.key||'')} loading={opening} initial={original} live={!!live} active={!!deck} connect={v=>connect(v)}/>
+              {deck ? (
+                <Viewer
+                  {...{ deck, edits, slides, page, host }}
+                  talks={config.talks}
+                  go={updateSource}
+                  edit={() => {
+                    setQaEditor(false);
+                    show('editor');
+                  }}
+                />
+              ) : (
+                <Stage slides={slides} editDeck={() => show('editor')} />
+              )}
+              <Connect
+                key={original + (deck?.key || '')}
+                loading={opening}
+                initial={original || (!live ? deck?.url : '')}
+                live={!!live}
+                active={!!deck}
+                connect={(v) => connect(v)}
+              />
               <div className="between sync">
                 <span>
                   <i />
@@ -733,21 +870,40 @@ export default function App() {
           <>
             <div className="between editor-heading">
               <h1>Slide editor</h1>
-              {deck?<button className="link" onClick={()=>setQaEditor(!qaEditor)}>{qaEditor?'Edit original slides':'Edit generated Q&A'}</button>:<small>
-                {paused
-                  ? 'Manual edits · Resume from the host room to restore automatic updates'
-                  : 'Editing pauses stage updates'}
-              </small>}
+              {deck ? (
+                <button className="link" onClick={() => setQaEditor(!qaEditor)}>
+                  {qaEditor ? 'Edit original slides' : 'Edit generated Q&A'}
+                </button>
+              ) : (
+                <small>
+                  {paused
+                    ? 'Manual edits · Resume from the host room to restore automatic updates'
+                    : 'Editing pauses stage updates'}
+                </small>
+              )}
             </div>
-            {deck&&!qaEditor?<PdfEditor {...{deck,edits,slides,page}} talks={config.talks} go={updateSource} save={e=>updateSource(page,e)} done={()=>show('host')}/>:<SlidesTab
-              {...{ config, mode, slides, busy, mcAudio, lastAiSummary }}
-              onChangeSlides={updateSlidesWithUndo}
-              onUndo={handleUndo}
-              canUndo={undoStack.length > 0}
-              onAiEdit={handleAiEditSlides}
-              onResyncFromTriage={resume}
-              onGenerateMcAudio={handleGenerateMcAudio}
-            />}
+            {deck && !qaEditor ? (
+              <PdfEditor
+                {...{ deck, edits, slides, page }}
+                talks={config.talks}
+                go={updateSource}
+                rewrite={live ? rewriteLayer : undefined}
+                busy={busy}
+                save={(e) => updateSource(page, e)}
+                done={() => show('host')}
+              />
+            ) : (
+              <SlidesTab
+                {...{ config, mode, slides, busy, mcAudio, lastAiSummary }}
+                initialTalk={deck ? pageId(deck, page) : undefined}
+                onChangeSlides={updateSlidesWithUndo}
+                onUndo={handleUndo}
+                canUndo={undoStack.length > 0}
+                onAiEdit={handleAiEditSlides}
+                onResyncFromTriage={resume}
+                onGenerateMcAudio={handleGenerateMcAudio}
+              />
+            )}
           </>
         )}
       </main>

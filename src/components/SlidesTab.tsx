@@ -22,6 +22,7 @@ import type { EventConfig, SlideItem, SlideType } from '../types';
 import { downloadBlob, exportSlidesMarkdown, exportSlidesStandaloneHtml } from '../utils/exporters';
 
 interface SlidesTabProps {
+  initialTalk?: string;
   config: EventConfig;
   mode: 'replay' | 'live';
   slides: SlideItem[];
@@ -49,6 +50,7 @@ const AI_PRESETS = [
 ];
 
 export function SlidesTab({
+  initialTalk,
   config,
   mode,
   slides,
@@ -62,7 +64,14 @@ export function SlidesTab({
   lastAiSummary,
   busy,
 }: SlidesTabProps) {
-  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [selectedIdx, setSelectedIdx] = useState(() =>
+    initialTalk
+      ? Math.max(
+          0,
+          slides.findIndex((s) => s.talkId === initialTalk && s.type === 'qa'),
+        )
+      : 0,
+  );
   const [fullscreen, setFullscreen] = useState(false);
   const [dictating, setDictating] = useState(false);
   const Speech = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;

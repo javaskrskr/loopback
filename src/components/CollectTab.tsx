@@ -3,7 +3,8 @@ import { ArrowUp, ChevronDown, Mic, Square, Loader2 } from 'lucide-react';
 import type { EventConfig } from '../types';
 
 interface CollectTabProps {
-  deckPage?:number;
+  onDraft?: () => void;
+  deckPage?: number;
   config: EventConfig;
   mode: 'replay' | 'live';
   alias: string;
@@ -16,6 +17,7 @@ interface CollectTabProps {
 }
 
 export function CollectTab({
+  onDraft,
   deckPage,
   config,
   mode,
@@ -92,6 +94,7 @@ export function CollectTab({
         };
         reader.readAsDataURL(blob);
       };
+      onDraft?.();
       rec.start();
       mediaRecorderRef.current = rec;
       setRecording(true);
@@ -110,36 +113,53 @@ export function CollectTab({
       </div>
       <h1>Ask a question</h1>
       <p className="quiet intro">
-        {deckPage?'Ask in English or Japanese. Your question stays with this slide.':'Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.'}
+        {deckPage
+          ? 'Ask in English or Japanese. Your question stays with this slide.'
+          : 'Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.'}
       </p>
       <form className="composer" onSubmit={handleSubmit}>
-        {deckPage?<div className="pdf-topic">Slide {deckPage} · {selected?.title}</div>:<label className="talk-picker">
-          <span>{selected ? selected.badge + ' · ' + selected.speaker : 'Auto-detect talk'}</span>
-          <ChevronDown size={15} />
-          <select
-            aria-label="Choose a talk"
-            disabled={recording || busy}
-            value={talkId}
-            onChange={(e) => setTalkId(e.target.value)}
-          >
-            <option value="">Auto-detect talk</option>
-            {config.talks.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.badge} · {t.speaker}
-              </option>
-            ))}
-          </select>
-        </label>}
+        {deckPage ? (
+          <div className="pdf-topic">
+            Slide {deckPage} · {selected?.title}
+          </div>
+        ) : (
+          <label className="talk-picker">
+            <span>{selected ? selected.badge + ' · ' + selected.speaker : 'Auto-detect talk'}</span>
+            <ChevronDown size={15} />
+            <select
+              aria-label="Choose a talk"
+              disabled={recording || busy}
+              value={talkId}
+              onChange={(e) => setTalkId(e.target.value)}
+            >
+              <option value="">Auto-detect talk</option>
+              {config.talks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.badge} · {t.speaker}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <textarea
           value={text}
           maxLength={2000}
           aria-label="Your question"
           disabled={busy || recording}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            if (!text && e.target.value) onDraft?.();
+            setText(e.target.value);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
           }}
-          placeholder={recording ? 'Listening…' : deckPage?'Ask about '+selected?.title+'…':'What are you curious about?'}
+          placeholder={
+            recording
+              ? 'Listening…'
+              : deckPage
+                ? 'Ask about ' + selected?.title + '…'
+                : 'What are you curious about?'
+          }
           rows={3}
         />
         <div className="between">

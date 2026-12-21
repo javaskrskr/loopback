@@ -198,3 +198,64 @@ test('one automatic batch handles simultaneous polls and preserves overrides', a
   assert.deepEqual(result.clusters[0].sourceSubmissionIds, ids);
   assert.deepEqual(result.clusters[0].askedByAliases, []);
 });
+
+import { pageConfig, pageId, numberOf, submissionConfig } from '../src/utils/pages.ts';
+const stage = {
+  key: 'audio-1234567890abcdef',
+  count: 31,
+  url: 'https://drive.google.com/file/d/fake-id-for-test-only/view',
+  page: 11,
+  edits: { 11: [{ text: '質問', x: 5, y: 80, width: 90, size: 5, color: 'blue' }] },
+};
+
+test('the connected audio deck replaces the unrelated agenda and builds per-page Q&A', () => {
+  const config = pageConfig(eventConfig, stage);
+  assert.equal(config.talks.length, 31);
+  const id = pageId(stage, 11);
+  assert.match(submissionConfig(eventConfig, [id]).talks[0].title, /Decision inputs/);
+  assert.equal(numberOf(pageId(stage, 32), stage), 0);
+  assert.equal(numberOf(id, { ...stage, key: 'pdf-0000000000000000' }), 0);
+  const clusters = [10, 11].map((n) => ({
+    ...aggregation.clusters[0],
+    talkId: pageId(stage, n),
+    canonicalQuestion: 'Question ' + n,
+    decision: { ...aggregation.clusters[0].decision, route: 'stage_qa' },
+  }));
+  const qa = buildSlidesFromClusters(clusters, [], config).filter((s) => s.type === 'qa');
+  assert.equal(qa.length, 2);
+  assert.equal(qa[1].talkId, id);
+  assert.match(qa[1].bullets[0], /Question 11/);
+  assert.doesNotMatch(qa[1].bullets[0], /Question 10/);
+});
+test('only the host shares a valid deck, guests can refer back to earlier slides', async () => {
+  const present = { action: 'present', stage };
+  await request('room', { ...guest, ...present }, 403);
+  await request('room', { ...host, ...present, stage: { ...stage, page: 32 } }, 400);
+  await request('room', { ...host, ...present, stage: { ...stage, url: 'https://example.com' } }, 400);
+  await request('deck', { id: 'http://example.com', index: 0 }, 400);
+  await request('room', { ...host, ...present });
+  assert.deepEqual((await request('room', guest)).stage, stage);
+  await request(
+    'submit',
+    { ...guest, alias: 'learner', rawInput: 'Why?', talkId: pageId(stage, 32) },
+    409,
+  );
+  await request('room', { ...host, ...present, stage: { ...stage, page: 12 } });
+  const a = { ...submissions[0], id: 'earlier', talkId: pageId(stage, 11) };
+  const b = { ...a, id: 'current', talkId: pageId(stage, 12) };
+  for (const submission of [a, b]) await addSubmission({ owner: guest.session, submission });
+  await syncRoom(async () => ({
+    ...aggregation,
+    clusters: [{ ...aggregation.clusters[0], sourceSubmissionIds: [a.id, b.id] }],
+  }));
+  const inbox = await request('room', guest);
+  assert.equal(inbox.stage.page, 12);
+  for (const sub of [a, b]) {
+    const c = inbox.clusters.find((c) => c.sourceSubmissionIds.includes(sub.id));
+    assert.equal(c.talkId, sub.talkId);
+    assert.equal(c.decision.route, 'speaker_followup');
+    assert.deepEqual(c.sourceSubmissionIds, [sub.id]);
+  }
+  await request('room', { ...host, ...present, stage: null });
+  assert.equal((await request('room', guest)).stage, null);
+});

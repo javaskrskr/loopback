@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -15,6 +16,11 @@ try {
     assert.equal((await fetch(url+path)).status, 200);
   }
   for (const path of ['/.env','/server/core.ts','/event.config.json']) assert.equal((await fetch(url+path)).status,404);
+  const worker = readdirSync('dist/assets').find(name=>name.endsWith('.mjs')&&name.startsWith('pdf.worker'));
+  assert.ok(worker);
+  const asset = await fetch(url+'/assets/'+worker);
+  assert.equal(asset.status,200);
+  assert.match(asset.headers.get('content-type'),/javascript/);
   const health = await (await fetch(url+'/api/health')).json();
   assert.equal(health.ok,true);
   assert.equal(health.liveConfigured,false);

@@ -33,6 +33,14 @@ async function call(body) {
 try {
   assert.equal((await call(host)).host, true);
   assert.equal((await call(guest)).host, false);
+  const stage = {
+    key: 'audio-1234567890abcdef', count: 31, page: 11, edits: {},
+    url: 'https://drive.google.com/file/d/mock-file-for-test-only/view',
+  };
+  await call({ ...host, action: 'present', stage });
+  assert.deepEqual((await call(guest)).stage, stage);
+  await call({ ...host, action: 'present', stage: null });
+  assert.equal((await call(guest)).stage, null);
   await addSubmission({ owner: alias, submission: question });
   assert.equal((await call(host)).pending, true);
   await syncRoom(async () => ({ ...snap.aggregation, clusters: [cluster] }));
@@ -42,7 +50,7 @@ try {
   assert.equal(published(await readRoom())[0].hostReply, 'Test reply');
   assert.equal((await call({ ...guest, session: randomUUID() })).clusters.length, 0);
   console.log(
-    'Host and guest access, automatic sync, overrides and session isolation passed.',
+    'Host and guest access, slide sharing, automatic sync, overrides and session isolation passed.',
     roomMode(),
   );
 } catch (err) {

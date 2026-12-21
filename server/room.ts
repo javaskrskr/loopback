@@ -156,10 +156,10 @@ export async function syncRoom(
     const result = await run({ submissions, hostSteer });
     if (submissions.length && !result.clusters.length) throw new Error('Missing aggregation');
     // The approved source controls the page. Cross-page merges go to individual follow-up.
-    const byId = new Map(submissions.map(s => [s.id, s.talkId]));
-    result.clusters = result.clusters.filter(c => {
-      const pages = new Set(c.sourceSubmissionIds.map(id => byId.get(id)));
-      if (![...pages].some(id => /^(audio|pdf)-/.test(id || ''))) return true;
+    const byId = new Map(submissions.map((s) => [s.id, s.talkId]));
+    result.clusters = result.clusters.filter((c) => {
+      const pages = new Set(c.sourceSubmissionIds.map((id) => byId.get(id)));
+      if (![...pages].some((id) => /^(audio|pdf)-/.test(id || ''))) return true;
       if (pages.size !== 1) return false;
       c.talkId = byId.get(c.sourceSubmissionIds[0])!;
       return true;

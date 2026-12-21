@@ -694,7 +694,7 @@ export async function runAiEditSlides(input: {
   instruction: string;
   eventConfig?: EventConfig;
 }): Promise<{ slides: SlideItem[]; summary: string; usage: UsageRecord }> {
-  const cfg = input.eventConfig || loadEventConfig();
+  const cfg = input.eventConfig || submissionConfig(loadEventConfig(), input.slides.map(s => s.talkId || ''));
   const models = getModels();
 
   const slideSchema = {

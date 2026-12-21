@@ -4,8 +4,8 @@ import type { AggregationResult, EventConfig, QuestionCluster, Submission } from
 import { Dest, type Edit } from './Session';
 
 interface Props {
-  jump?:(id:string)=>void;
-  current?:string;
+  jump?: (id: string) => void;
+  current?: string;
   config: EventConfig;
   mode: 'replay' | 'live';
   submissions: Submission[];
@@ -17,14 +17,31 @@ interface Props {
   busy: boolean;
 }
 
-function Topic({ item, edit, config,jump }: {jump?:(id:string)=>void; item: QuestionCluster; edit: Edit; config: EventConfig }) {
+function Topic({
+  item,
+  edit,
+  config,
+  jump,
+}: {
+  jump?: (id: string) => void;
+  item: QuestionCluster;
+  edit: Edit;
+  config: EventConfig;
+}) {
   const [reply, setReply] = useState<string>();
   return (
     <article>
       <div className="between">
         <small>
-          {jump&&config.talks.some(t=>t.id===item.talkId)?<button className="link" onClick={()=>jump(item.talkId)}>{config.talks.find(t=>t.id===item.talkId)?.badge} · {config.talks.find(t=>t.id===item.talkId)?.title}</button>:config.talks.find(t=>t.id===item.talkId)?.badge||'Earlier session'} · {item.askedByCount}{' '}
-          {item.askedByCount === 1 ? 'person' : 'people'}
+          {jump && config.talks.some((t) => t.id === item.talkId) ? (
+            <button className="link" onClick={() => jump(item.talkId)}>
+              {config.talks.find((t) => t.id === item.talkId)?.badge} ·{' '}
+              {config.talks.find((t) => t.id === item.talkId)?.title}
+            </button>
+          ) : (
+            config.talks.find((t) => t.id === item.talkId)?.badge || 'Earlier session'
+          )}{' '}
+          · {item.askedByCount} {item.askedByCount === 1 ? 'person' : 'people'}
         </small>
         <Dest
           value={item.decision.route}
@@ -44,17 +61,19 @@ function Topic({ item, edit, config,jump }: {jump?:(id:string)=>void; item: Ques
           <MessageCircle size={14} />
           {item.hostReply ? 'Edit reply' : 'Reply'}
         </button>
-        {item.aiInstantAnswer&&<details>
-          <summary>
-            Suggested answer <ChevronDown size={13} />
-          </summary>
-          <p>{item.aiInstantAnswer}</p>
-          <div lang="ja">{item.aiInstantAnswerJa}</div>
-          <small>
-            {item.decision.model} · {item.decision.latencyMs} ms · Crowd value{' '}
-            {item.decision.crowd_value}/2 · Build potential {item.decision.build_potential}/2
-          </small>
-        </details>}
+        {item.aiInstantAnswer && (
+          <details>
+            <summary>
+              Suggested answer <ChevronDown size={13} />
+            </summary>
+            <p>{item.aiInstantAnswer}</p>
+            <div lang="ja">{item.aiInstantAnswerJa}</div>
+            <small>
+              {item.decision.model} · {item.decision.latencyMs} ms · Crowd value{' '}
+              {item.decision.crowd_value}/2 · Build potential {item.decision.build_potential}/2
+            </small>
+          </details>
+        )}
       </div>
       {reply !== undefined && (
         <form
@@ -82,7 +101,9 @@ function Topic({ item, edit, config,jump }: {jump?:(id:string)=>void; item: Ques
 }
 
 export function TriageTab({
-  jump,current,config,
+  jump,
+  current,
+  config,
   mode,
   submissions,
   aggregation,
@@ -96,7 +117,8 @@ export function TriageTab({
   const blocked = submissions.filter((s) => s.guard.guard_action === 'quarantine_host_only');
   const items = aggregation.clusters.filter(
     (c) =>
-      filter === 'All' || (filter==='This slide'&&c.talkId===current)||
+      filter === 'All' ||
+      (filter === 'This slide' && c.talkId === current) ||
       (filter === 'On stage' && c.decision.route === 'stage_qa') ||
       (filter === 'Answered' && (c.status === 'answered' || c.decision.route === 'ai_instant_answer')),
   );
@@ -104,7 +126,7 @@ export function TriageTab({
     <section className="mine host-feed">
       <div className="between">
         <div className="row filters">
-          {['All', ...(current?['This slide']:[]), 'On stage', 'Answered', 'Held'].map((f) => (
+          {['All', ...(current ? ['This slide'] : []), 'On stage', 'Answered', 'Held'].map((f) => (
             <button aria-pressed={filter === f} key={f} onClick={() => setFilter(f)}>
               {f === 'Held' && <Shield size={13} />}
               {f}
@@ -126,9 +148,11 @@ export function TriageTab({
         </>
       ) : (
         <>
-          {items.sort((a,b)=>Number(b.talkId===current)-Number(a.talkId===current)).map((item) => (
-            <Topic jump={jump} item={item} edit={edit} config={config} key={item.id} />
-          ))}
+          {items
+            .sort((a, b) => Number(b.talkId === current) - Number(a.talkId === current))
+            .map((item) => (
+              <Topic jump={jump} item={item} edit={edit} config={config} key={item.id} />
+            ))}
           {!items.length && <p className="quiet">No questions here yet.</p>}
         </>
       )}
