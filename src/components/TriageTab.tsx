@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, MessageCircle, Shield, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, MessageCircle, SlidersHorizontal } from 'lucide-react';
 import type { AggregationResult, EventConfig, QuestionCluster, Submission } from '../types';
 import { Dest, type Edit } from './Session';
 
@@ -57,8 +57,17 @@ function Topic({
       </div>
       {item.hostReply && <blockquote>{item.hostReply}</blockquote>}
       <div className="row">
-        {item.decision.route==='stage_qa'&&config.talks.some(t=>t.id===item.talkId)&&<button className="link" onClick={()=>push(item.sourceSubmissionIds[0])}>Discuss live →</button>}
-        <button className="link" onClick={()=>setReply(reply===undefined?item.hostReply||'':undefined)}>Written follow-up</button>
+        {item.decision.route === 'stage_qa' && config.talks.some((t) => t.id === item.talkId) && (
+          <button className="link" onClick={() => push(item.sourceSubmissionIds[0])}>
+            Discuss live →
+          </button>
+        )}
+        <button
+          className="link"
+          onClick={() => setReply(reply === undefined ? item.hostReply || '' : undefined)}
+        >
+          Written follow-up
+        </button>
         {item.aiInstantAnswer && (
           <details>
             <summary>
@@ -115,7 +124,6 @@ export function TriageTab({
 }: Props) {
   const Speech = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   const [filter, setFilter] = useState('All');
-  const blocked = submissions.filter((s) => s.guard.guard_action === 'quarantine_host_only');
   const items = aggregation.clusters.filter(
     (c) =>
       filter === 'All' ||
@@ -150,21 +158,19 @@ export function TriageTab({
         <div className="row filters">
           {['All', ...(current ? ['This slide'] : []), 'On stage', 'Answered'].map((f) => (
             <button aria-pressed={filter === f} key={f} onClick={() => setFilter(f)}>
-              {f === 'Held' && <Shield size={13} />}
               {f}
-              {f === 'Held' && ' ' + blocked.length}
             </button>
           ))}
         </div>
       </div>
       <>
-          {items
-            .sort((a, b) => Number(b.talkId === current) - Number(a.talkId === current))
-            .map((item) => (
-              <Topic push={push} jump={jump} item={item} edit={edit} config={config} key={item.id} />
-            ))}
-          {!items.length && <p className="quiet">No questions here yet.</p>}
-        </>
+        {items
+          .sort((a, b) => Number(b.talkId === current) - Number(a.talkId === current))
+          .map((item) => (
+            <Topic push={push} jump={jump} item={item} edit={edit} config={config} key={item.id} />
+          ))}
+        {!items.length && <p className="quiet">No questions here yet.</p>}
+      </>
       <details className="settings">
         <summary>
           <SlidersHorizontal size={15} /> Host Steer · Grouping preferences

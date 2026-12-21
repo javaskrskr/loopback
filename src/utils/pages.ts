@@ -62,8 +62,10 @@ export type Layer = {
 };
 export type PageEdits = Record<number, Layer[]>;
 export type Source = { key: string; count: number; slot?: string };
+export type CardText = { label: string; title: string; bullets: string[] };
+export type StageCard = CardText & { overview?: boolean; deadline?: number; ja?: CardText };
 export type StageState = Source & {
-  card?: { label: string; title: string; bullets: string[] };
+  card?: StageCard;
   url: string;
   page: number;
   edits: PageEdits;

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getRecord, writeRecord, mutate, readRoom, published, roomView } from './room.ts';
+import { getRecord, writeRecord, mutate, readRoom, published, ownSubmissions } from './room.ts';
 import { runPersonalBuildBrief, runSafetyGuard, runStarterDemoGenerator } from './core.ts';
 import { InputError, sendBrief, verifyAddress } from './delivery.ts';
 import type { BuildBrief } from '../src/types.ts';
@@ -27,7 +27,7 @@ export async function createPack(owner: string, input: Selection) {
   if (input.ids && (!Array.isArray(input.ids) || input.ids.length > 200))
     throw new InputError('Choose up to 200 questions.');
   const room = await readRoom();
-  const mine = roomView(room, owner, false).submissions.filter((s) =>
+  const mine = ownSubmissions(room, owner).filter((s) =>
     input.ids ? input.ids.includes(s.id) : s.alias === input.alias,
   );
   if (input.ids && mine.length !== new Set(input.ids).size)

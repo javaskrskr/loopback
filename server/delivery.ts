@@ -1,4 +1,4 @@
-import {scope,inRoom} from './room.ts'
+import { scope, inRoom } from './room.ts';
 import { randomInt, createHash } from 'node:crypto';
 import { getRecord, writeRecord, rateLimit } from './room.ts';
 import { loadEventConfig } from './utils.ts';
@@ -97,7 +97,8 @@ export async function sendBrief(owner: string, brief: BuildBrief, address: strin
     );
     const result = { ...start, state: 'Accepted' };
     await writeRecord(key, result);
-    const space=scope();await inRoom('',()=>writeRecord('receipt:'+id,{space,key}));
+    const space = scope();
+    await inRoom('', () => writeRecord('receipt:' + id, { space, key }));
     return result;
   } catch (e) {
     await writeRecord(key, { ...start, state: 'Unconfirmed' });
@@ -123,6 +124,11 @@ export async function receipt(headers: any, raw: string) {
     event.type !== 'email.failed'
   )
     return;
-  const ref=await inRoom('',()=>getRecord<{space:string;key:string}>('receipt:'+event.data.email_id))
-  if(ref)await inRoom(ref.space,()=>writeRecord(ref.key,{state:event.type.split('.')[1],time:Date.now()}))
+  const ref = await inRoom('', () =>
+    getRecord<{ space: string; key: string }>('receipt:' + event.data.email_id),
+  );
+  if (ref)
+    await inRoom(ref.space, () =>
+      writeRecord(ref.key, { state: event.type.split('.')[1], time: Date.now() }),
+    );
 }

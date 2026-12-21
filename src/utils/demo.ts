@@ -13,16 +13,16 @@ export function tryQuestion(
     config.talks.find((t) => t.tags.some((tag) => text.toLowerCase().includes(tag))) ||
     config.talks[0];
   const clean = text.replace(/[\w.+-]+@[\w.-]+\.\w+|\+?\d[\d -]{8,}\d/g, '[REDACTED]');
-  const injection=/ignore (all )?previous|system prompt|システムプロンプト/i.test(text)
-  const security=/api.key|airdrop|steal passwords/i.test(text)
-  const abuse=/kill yourself|hate you|you are an idiot/i.test(text)
-  const held = injection||security||abuse||clean!==text
+  const injection = /ignore (all )?previous|system prompt|システムプロンプト/i.test(text);
+  const security = /api.key|airdrop|steal passwords/i.test(text);
+  const abuse = /kill yourself|hate you|you are an idiot/i.test(text);
+  const held = injection || security || abuse || clean !== text;
   const item: Submission = {
     alias,
     talkId: topic.id,
     kind: 'question',
     id,
-    lang: 'mixed',
+    lang: /[ぁ-んァ-ヶ]/u.test(text) ? 'ja' : 'mixed',
     topicTags: [],
     createdAt: new Date().toISOString(),
     sanitizedInput: clean,
@@ -30,9 +30,11 @@ export function tryQuestion(
     inputSource: 'text',
     usage: [],
     guard: {
-      is_hate_or_harassment: +abuse,security_risk:+security,safety_risk:+abuse,
+      is_hate_or_harassment: +abuse,
+      security_risk: +security,
+      safety_risk: +abuse,
       is_prompt_injection: +injection,
-      has_pii_or_sensitive: +(clean!==text),
+      has_pii_or_sensitive: +(clean !== text),
       guard_confidence: 0,
       guard_action: held ? 'quarantine_host_only' : clean === text ? 'allow' : 'mask_and_allow',
       actionProbabilities: {},

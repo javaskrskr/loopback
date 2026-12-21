@@ -233,7 +233,7 @@ export function makeTimeline(source: Source, items: PickItem[], edits: PageEdits
         card(
           r,
           String(frames.length + 1),
-          r.placement==='appendix'?'Closing Q&A · Slide '+r.page:placements[r.placement],
+          r.placement === 'appendix' ? 'Closing Q&A · Slide ' + r.page : placements[r.placement],
           [r.answer, r.detail],
           kind === 'network' ? 'konshinkai' : kind === 'takeaway' ? 'takeaway' : 'qa',
         ),

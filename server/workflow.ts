@@ -1,4 +1,4 @@
-import {scope} from './room.ts'
+import { scope } from './room.ts';
 import { cleanText } from '../src/utils/privacy.ts';
 import { randomUUID } from 'node:crypto';
 import { getRecord, writeRecord, readRoom, approved, roomMode, syncRoom, pending } from './room.ts';
@@ -51,7 +51,7 @@ async function enqueue(job: Job) {
           httpMethod: 'POST',
           oidcToken: { serviceAccountEmail: process.env.LOOPBACK_INVOKER, audience: url },
           headers: { 'Content-Type': 'application/json' },
-          body: Buffer.from(JSON.stringify({ id,space:scope() })),
+          body: Buffer.from(JSON.stringify({ id, space: scope() })),
         },
       },
     });
@@ -143,9 +143,10 @@ export async function workflow(b: any) {
     const rows = items.filter((r) => r.selected && !r.lock);
     if (!rows.length) throw new InputError('Choose an unlocked question.');
     const context = (await getRecord<Record<string, any>>('pages:' + source.key)) || {};
+    const excerpts = await getRecord<Record<string, string>>('excerpts:' + source.key);
     const slides = reviewSlides(rows).map((s) => ({
       ...s,
-      speakerNotes: context[s.talkId!]?.summary || '',
+      speakerNotes: context[s.talkId!]?.summary || excerpts?.[s.talkId!] || '',
     }));
     const result = await runAiEditSlides({
       slides,

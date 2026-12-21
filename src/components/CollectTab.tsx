@@ -10,7 +10,6 @@ interface CollectTabProps {
   config: EventConfig;
   mode: 'replay' | 'live';
   alias: string;
-  onAliasChange: (v: string) => void;
   talkId: string;
   setTalkId: (id: string) => void;
   busy: boolean;
@@ -26,7 +25,6 @@ export function CollectTab({
   config,
   mode,
   alias,
-  onAliasChange,
   talkId,
   setTalkId,
   busy,

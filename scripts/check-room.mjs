@@ -40,15 +40,16 @@ async function call(body) {
 }
 try {
   assert.equal((await call(host)).host, true);
-  const name='Test '+randomUUID()
-  const opened=await call({name,action:'open-room',admin:host.passcode})
-  const {passes}=await call({passcode:opened.token,action:'passes',count:3})
-  const ticket={name,action:'join-room',...passes[0]}
-  const first=await call(ticket),again=await call(ticket)
-  assert.ok(first.owner===again.owner&&first.alias===again.alias&&first.token!==again.token)
-  assert.ok((await call({passcode:first.token})).roomName===name)
-  assert.equal((await call({passcode:opened.token})).host,true)
-  console.log('Named room, ticket issuance and stable identity passed.')
+  const name = 'Test ' + randomUUID();
+  const opened = await call({ name, action: 'open-room', admin: host.passcode });
+  const { passes } = await call({ passcode: opened.token, action: 'passes', count: 3 });
+  const ticket = { name, action: 'join-room', ...passes[0] };
+  const first = await call(ticket),
+    again = await call(ticket);
+  assert.ok(first.owner === again.owner && first.alias === again.alias && first.token !== again.token);
+  assert.ok((await call({ passcode: first.token })).roomName === name);
+  assert.equal((await call({ passcode: opened.token })).host, true);
+  console.log('Named room, ticket issuance and stable identity passed.');
 
   const writes = await Promise.all(
     [1, 2].map((version) => writeRecord('test-race', { version }, null, 60)),

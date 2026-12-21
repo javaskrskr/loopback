@@ -1,4 +1,5 @@
-import {GuardDetail,Learn} from './Live'
+import { answerFor, japanese } from '../utils/live';
+import { GuardDetail, Learn } from './Live';
 import { useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Maximize, MessageCircle, X } from 'lucide-react';
 import type { EventConfig, QuestionCluster, RouteLane, SlideItem, Submission } from '../types';
@@ -113,7 +114,7 @@ export function Questions({
       {!items.length && <p className="quiet">You’ll see replies here as they come in.</p>}
       {items.map((s) => {
         const c = clusters.find((c) => c.sourceSubmissionIds.includes(s.id));
-        const answer = c?.hostReply || c?.aiInstantAnswer;
+        const answer = answerFor(s, c);
         return (
           <article key={s.id} className={highlight === s.id ? 'recent' : ''}>
             <div className="between">
@@ -135,14 +136,15 @@ export function Questions({
               )}
             </div>
             <p>{s.sanitizedInput}</p>
-            <GuardDetail guard={s.guard}/><Learn item={s} cluster={c} config={config}/>
-            {answer && (
+            <GuardDetail guard={s.guard} />
+            <Learn item={s} cluster={c} config={config} />
+            {answer && c && (
               <details open={highlight === s.id}>
                 <summary>
                   <MessageCircle size={14} /> {c.hostReply ? 'Host reply' : 'AI answer'}{' '}
                   <ChevronDown size={14} />
                 </summary>
-                <p>{answer}</p>
+                <p lang={!c.hostReply && japanese(s) ? 'ja' : undefined}>{answer}</p>
               </details>
             )}
           </article>

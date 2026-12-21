@@ -1,5 +1,6 @@
 import { privateFile } from './files.ts';
-import { driveId, type StageState } from '../src/utils/pages.ts';
+import { cleanText } from '../src/utils/privacy.ts';
+import { driveId, type StageState, type CardText, type StageCard } from '../src/utils/pages.ts';
 import { createHash } from 'node:crypto';
 const maxBytes = 24 * 1024 * 1024;
 // Small chunks also fit the serverless JSON response limit after base64 encoding.
@@ -53,6 +54,27 @@ export async function deckChunk(id: string, index: number) {
     digest: cached.digest,
   };
 }
+function validText(value: unknown): value is CardText {
+  if (!value || typeof value !== 'object') return false;
+  const card = value as CardText;
+  return typeof card.title === 'string' && typeof card.label === 'string' &&
+    Array.isArray(card.bullets) && card.bullets.every((v) => typeof v === 'string');
+}
+
+export function validCard(card: StageCard) {
+  return validText(card) && (card.ja === undefined || validText(card.ja)) && JSON.stringify(card).length <= 20000;
+}
+
+export function publicCard(card: StageCard): StageCard {
+  const text = ({ label, title, bullets }: CardText) => ({
+    label: cleanText(label), title: cleanText(title), bullets: bullets.map(cleanText),
+  });
+  return {...text(card), ja: card.ja && text(card.ja),
+    overview: card.overview === true ? true : undefined,
+    deadline: Number.isSafeInteger(card.deadline) ? card.deadline : undefined,
+  };
+}
+
 export function validStage(s: StageState) {
   if (
     !s ||
@@ -65,12 +87,7 @@ export function validStage(s: StageState) {
     return false;
   const page = (n: number) => Number.isInteger(n) && n >= 1 && n <= s.count;
   if (
-    (s.card !== undefined &&
-      (!s.card ||
-        typeof s.card.title !== 'string' ||
-        typeof s.card.label !== 'string' ||
-        !Array.isArray(s.card.bullets) ||
-        !s.card.bullets.every((b) => typeof b === 'string'))) ||
+    (s.card !== undefined && !validCard(s.card)) ||
     !page(s.count) ||
     s.count > 200 ||
     (s.key.startsWith('audio-') && s.count !== 31) ||

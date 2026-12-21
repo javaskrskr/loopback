@@ -22,7 +22,6 @@ import type { EventConfig, SlideItem, SlideType } from '../types';
 import { downloadBlob, exportSlidesMarkdown, exportSlidesStandaloneHtml } from '../utils/exporters';
 
 interface SlidesTabProps {
-  insert?: (slide: SlideItem) => void;
   initialTalk?: string;
   config: EventConfig;
   mode: 'replay' | 'live';
@@ -51,7 +50,6 @@ const AI_PRESETS = [
 ];
 
 export function SlidesTab({
-  insert,
   initialTalk,
   config,
   mode,
@@ -211,11 +209,6 @@ export function SlidesTab({
             <button className="btn btn-sm btn-primary" onClick={present} disabled={!visible.length}>
               <Maximize2 size={13} /> Present Fullscreen
             </button>
-            {insert && activeSlide && !activeSlide.hidden && (
-              <button className="btn btn-sm btn-primary" onClick={() => insert(activeSlide)}>
-                Insert into original deck
-              </button>
-            )}
             <button className="btn btn-sm" onClick={onResyncFromTriage} disabled={busy}>
               <RefreshCw size={13} /> Resume auto-update
             </button>

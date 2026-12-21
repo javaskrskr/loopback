@@ -1,49 +1,383 @@
-.landing{--ink:#161a26;--blue:#1858e5;min-height:100vh;background:white;color:var(--ink);font-family:"Helvetica Neue",Arial,sans-serif;overflow:hidden}
-.landing header,.landing nav,.landing button,.landing .actions{display:flex;align-items:center;gap:.55rem}
-.landing header{height:84px;justify-content:space-between;padding:0 5.8vw;border-bottom:1px solid #edf0f5}
-.landing nav{gap:3vw;font-size:15px}
-.landing nav a{color:inherit}
-.landing nav button{color:var(--blue)}
-.landing .hero{position:relative;display:grid;grid-template-columns:47% 53%;align-items:center;padding:6vw 0 6vw 7.5vw;min-height:clamp(620px,78vh,950px);background:radial-gradient(ellipse 58% 74% at 79% 51%,#e3f6ff 0%,#f3f7ff 50%,transparent 90%)}
-.hero article,.hero form{z-index:1}
-.landing .kicker{font-size:16px;display:flex;gap:10px;align-items:center;color:#154fcd}
-.kicker i{width:8px;height:8px;border-radius:50%;background:#2962ff;box-shadow:0 0 0 5px #e7efff;margin-left:5px}
-.landing h1,.landing h2,.landing h3{font-weight:500;letter-spacing:-.055em}
-.landing h1{font-size:clamp(70px,7.6vw,150px);line-height:1.01;margin:.25em 0}
-.landing p{color:#505966;font-size:clamp(17px,1.42vw,24px);line-height:1.55;max-width:25em;text-wrap:pretty}
-.landing .actions{margin:32px 0 21px;flex-wrap:wrap;gap:12px}
-.landing .actions button{border:1px solid #c7d3e7;color:#174ec4;border-radius:40px;padding:0 24px;min-height:54px;font-size:16px;font-weight:500;background:#fff}
-.landing .actions button:hover{background:#edf5ff}
-.landing button.primary{background:var(--blue);color:white;border-color:transparent}
-.landing button.primary:hover{background:#1149c7}
-.landing .recover-link{color:#616a7e;font-size:14px;font-weight:400}
-.landing .recover-link:hover{text-decoration:underline}
-.landing canvas{width:56vw;height:min(57vw,86vh);position:absolute;right:-2vw;pointer-events:none}
-.landing form{display:grid;gap:17px;max-width:440px}
-.landing form h2{font-size:42px}
-.landing form p{font-size:16px}
-.landing form label,.archive label{display:grid;gap:7px;font-size:14px;font-weight:500}
-.landing form input{border:1px solid #c3ccde;background:white;padding:13px 14px;border-radius:12px}
-.landing form .actions{margin:0}
-.landing form small{line-height:1.55;color:#59637a}
-.landing [role=alert]{color:#b42f29}
-.landing #how{padding:6vw 7.5vw 8vw;background:#f6f8fb}
-.landing #how>div{display:grid;grid-template-columns:repeat(3,1fr);gap:6vw}
-.landing #how h2{font-size:clamp(35px,4.4vw,76px);margin-bottom:5vw}
-.landing #how small{color:var(--blue);font-size:16px}
-.landing h3{font-size:clamp(25px,2vw,38px);margin:20px 0;letter-spacing:-.035em}
-.landing #how p{font-size:17px}
-@media(max-width:810px){
-.landing header{height:68px}
-.landing nav a{display:none}
-.landing .hero{grid-template-columns:100%;padding:52px 6% 20px;min-height:0;background:radial-gradient(ellipse 90% 46% at 65% 80%,#e7f6ff,transparent)}
-.landing h1{font-size:clamp(55px,13vw,92px)}
-.landing .actions button{padding:0 16px;font-size:15px;min-height:49px}
-.landing .actions{gap:7px;margin-top:23px}
-.landing canvas{position:relative;right:auto;width:105vw;height:74vw;max-height:440px;margin:-3vw -8vw}
-.landing form{padding-bottom:60px}
-.landing form+canvas{display:none}
-.landing #how{padding:55px 6%}
-.landing #how>div{grid-template-columns:1fr;gap:38px}
-.landing #how h2{margin-bottom:40px}
+.landing {
+  --ink: #161a26;
+  --blue: #1858e5;
+  min-height: 100vh;
+  background: white;
+  color: var(--ink);
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  overflow: hidden;
+}
+.landing header,
+.landing nav,
+.landing button,
+.landing .actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.landing header {
+  height: 84px;
+  justify-content: space-between;
+  padding: 0 5.8vw;
+  border-bottom: 1px solid #edf0f5;
+}
+.landing nav {
+  gap: 3vw;
+  font-size: 15px;
+}
+.landing nav a {
+  color: inherit;
+}
+.landing nav button {
+  color: var(--blue);
+}
+.landing .hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: 47% 53%;
+  align-items: center;
+  padding: 6vw 0 6vw 7.5vw;
+  min-height: clamp(620px, 78vh, 950px);
+  background: radial-gradient(ellipse 58% 74% at 79% 51%, #e3f6ff 0%, #f3f7ff 50%, transparent 90%);
+}
+.hero article,
+.hero form {
+  z-index: 1;
+}
+.landing .kicker {
+  font-size: 16px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #154fcd;
+}
+.kicker i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2962ff;
+  box-shadow: 0 0 0 5px #e7efff;
+  margin-left: 5px;
+}
+.landing h1,
+.landing h2,
+.landing h3 {
+  font-weight: 500;
+  letter-spacing: -0.055em;
+}
+.landing h1 {
+  font-size: clamp(70px, 7.6vw, 150px);
+  line-height: 1.01;
+  margin: 0.25em 0;
+}
+.landing p {
+  color: #505966;
+  font-size: clamp(17px, 1.42vw, 24px);
+  line-height: 1.55;
+  max-width: 25em;
+  text-wrap: pretty;
+}
+.landing .actions {
+  margin: 32px 0 21px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.landing .actions button {
+  border: 1px solid #c7d3e7;
+  color: #174ec4;
+  border-radius: 40px;
+  padding: 0 24px;
+  min-height: 54px;
+  font-size: 16px;
+  font-weight: 500;
+  background: #fff;
+}
+.landing .actions button:hover {
+  background: #edf5ff;
+}
+.landing button.primary {
+  background: var(--blue);
+  color: white;
+  border-color: transparent;
+}
+.landing button.primary:hover {
+  background: #1149c7;
+}
+.landing .recover-link {
+  color: #616a7e;
+  font-size: 14px;
+  font-weight: 400;
+}
+.landing .recover-link:hover {
+  text-decoration: underline;
+}
+.landing canvas {
+  width: 56vw;
+  height: min(57vw, 86vh);
+  position: absolute;
+  right: -2vw;
+  pointer-events: none;
+}
+.landing form {
+  display: grid;
+  gap: 17px;
+  max-width: 440px;
+}
+.landing form h2 {
+  font-size: 42px;
+}
+.landing form p {
+  font-size: 16px;
+}
+.landing form label,
+.archive label {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.landing form input {
+  border: 1px solid #c3ccde;
+  background: white;
+  padding: 13px 14px;
+  border-radius: 12px;
+}
+.landing form .actions {
+  margin: 0;
+}
+.landing form small {
+  line-height: 1.55;
+  color: #59637a;
+}
+.landing [role='alert'] {
+  color: #b42f29;
+}
+.landing #how {
+  padding: 6vw 7.5vw 8vw;
+  background: #f6f8fb;
+}
+.landing #how > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6vw;
+}
+.landing #how h2 {
+  font-size: clamp(35px, 4.4vw, 76px);
+  margin-bottom: 5vw;
+}
+.landing #how small {
+  color: var(--blue);
+  font-size: 16px;
+}
+.landing h3 {
+  font-size: clamp(25px, 2vw, 38px);
+  margin: 20px 0;
+  letter-spacing: -0.035em;
+}
+.landing #how p {
+  font-size: 17px;
+}
+@media (max-width: 810px) {
+  .landing header {
+    height: 68px;
+  }
+  .landing nav a {
+    display: none;
+  }
+  .landing .hero {
+    grid-template-columns: 100%;
+    padding: 52px 6% 20px;
+    min-height: 0;
+    background: radial-gradient(ellipse 90% 46% at 65% 80%, #e7f6ff, transparent);
+  }
+  .landing h1 {
+    font-size: clamp(55px, 13vw, 92px);
+  }
+  .landing .actions button {
+    padding: 0 16px;
+    font-size: 15px;
+    min-height: 49px;
+  }
+  .landing .actions {
+    gap: 7px;
+    margin-top: 23px;
+  }
+  .landing canvas {
+    position: relative;
+    right: auto;
+    width: 105vw;
+    height: 74vw;
+    max-height: 440px;
+    margin: -3vw -8vw;
+  }
+  .landing form {
+    padding-bottom: 60px;
+  }
+  .landing form + canvas {
+    display: none;
+  }
+  .landing #how {
+    padding: 55px 6%;
+  }
+  .landing #how > div {
+    grid-template-columns: 1fr;
+    gap: 38px;
+  }
+  .landing #how h2 {
+    margin-bottom: 40px;
+  }
+}
+
+.landing nav .repo,
+.landing footer a {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  border: 1px solid #d3dbea;
+  padding: 10px 16px;
+  border-radius: 40px;
+  font-weight: 500;
+}
+.landing nav .repo:hover,
+.landing footer a:hover {
+  background: #eaf2ff;
+  color: var(--blue);
+}
+.landing h1 span {
+  background: linear-gradient(110deg, #103cb8, #3455ed 53%, #0089dc);
+  background-clip: text;
+  color: transparent;
+}
+.landing .credentials > div {
+  position: relative;
+  margin-top: 8px;
+}
+.landing .credentials input {
+  width: 100%;
+  padding-right: 97px;
+}
+.landing .credentials button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  padding: 0 14px;
+  color: #1c54cc;
+  font-size: 14px;
+}
+.landing .lookup {
+  max-width: 460px;
+}
+.landing .lookup h2 {
+  margin: 24px 0;
+  font-size: clamp(34px, 3.3vw, 54px);
+}
+.landing .lookup summary {
+  display: none;
+}
+.landing .lookup input {
+  margin-top: 16px;
+}
+.landing .lookup .btn {
+  margin-top: 16px;
+  background: var(--blue);
+  color: white;
+  border-radius: 30px;
+  padding: 16px 24px;
+}
+.landing .step-icon {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--blue);
+  border-top: 1px solid #cbd8ec;
+  padding-top: 23px;
+}
+.landing .step-icon > svg {
+  width: 36px;
+  height: 36px;
+  stroke-width: 1.35;
+}
+.landing footer {
+  padding: 75px 7.5vw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 26px;
+  background: radial-gradient(ellipse at 95% 110%, #3659c6, transparent 62%), #0b1832;
+  color: #fff;
+}
+.landing footer p {
+  color: #cedcf7;
+  font-size: 17px;
+  max-width: 33em;
+}
+.landing footer small {
+  color: #bdd4ff;
+}
+.landing footer h2 {
+  font-size: clamp(40px, 4vw, 67px);
+  margin: 15px 0;
+}
+.landing footer a {
+  white-space: nowrap;
+  background: white;
+  padding: 16px 22px;
+}
+@media (max-width: 810px) {
+  .landing nav .repo {
+    font-size: 13px;
+    padding: 7px 9px;
+    gap: 4px;
+  }
+  .landing nav .repo svg:last-child,
+  .landing .lookup + canvas {
+    display: none;
+  }
+  .landing footer {
+    flex-direction: column;
+    align-items: start;
+  }
+  .landing .lookup {
+    padding-bottom: 48px;
+  }
+}
+@media (max-width: 420px) {
+  .landing header {
+    padding: 0 4vw;
+  }
+  .landing nav {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .landing nav button svg {
+    display: none;
+  }
+  .landing .wordmark {
+    font-size: 20px;
+    gap: 4px;
+  }
+  .landing .wordmark svg {
+    width: 27px;
+  }
+}
+
+.landing .login-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.login-divider::after,
+.login-divider::before {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: #d8deea;
+}
+.google-login {
+  min-height: 40px;
+  align-content: center;
+}
+.google-login .link {
+  margin-top: 6px;
 }

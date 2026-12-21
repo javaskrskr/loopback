@@ -1,4 +1,4 @@
-import { Signal } from './Live'
+import { Signal, Countdown } from './Live';
 import { useState, useRef, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Maximize, Pencil, Undo2, Download, X } from 'lucide-react';
 import { renderPage, paint, exportPdf, type Deck } from '../utils/pdf';
@@ -58,7 +58,8 @@ function Art({
     </div>
   );
 }
-function Pager({ deck, page, go, talks,canEnd }: Display & {canEnd?:boolean}) {
+function Pager({ deck, page, go, talks, canEnd }: Display & { canEnd?: boolean }) {
+  const count = deck.count + (canEnd === undefined ? 0 : 1);
   return (
     <div className="pdf-pager">
       <button aria-label="Previous slide" disabled={page === 1} onClick={() => go(page - 1)}>
@@ -67,12 +68,21 @@ function Pager({ deck, page, go, talks,canEnd }: Display & {canEnd?:boolean}) {
       <select aria-label="Choose slide" value={page} onChange={(e) => go(+e.target.value)}>
         {talks.map((t, i) => (
           <option key={t.id} value={i + 1}>
-            {i + 1} / {deck.count}
+            {i + 1} / {count}
             {t.title === t.badge ? '' : ' · ' + t.title}
           </option>
         ))}
+        {canEnd !== undefined && (
+          <option disabled={!canEnd} value={count}>
+            {count} / {count} · Live Q&A overview
+          </option>
+        )}
       </select>
-      <button aria-label="Next slide" disabled={page === deck.count&&!canEnd} onClick={() => go(page + 1)}>
+      <button
+        aria-label="Next slide"
+        disabled={page >= count || (page === deck.count && !canEnd)}
+        onClick={() => go(page + 1)}
+      >
         <ChevronRight size={18} />
       </button>
     </div>
@@ -86,17 +96,18 @@ export function Connect({
   initial = '',
   loading,
 }: {
-  connect: (v: string | File, slot?: string) => void;
+  connect: (v: string | File, slot?: string, useText?: boolean) => void;
   talks: TalkConfig[];
   active: boolean;
   live: boolean;
   initial?: string;
   loading: boolean;
 }) {
+  const [useText, setText] = useState(true);
   const [slot, assign] = useState('');
   const [link, set] = useState(initial);
   return (
-    <details className="settings" open={!active && !!initial}>
+    <details className="settings" open={!active && (!!initial || live)}>
       <summary>{active ? 'Change slides' : 'Connect a Google Drive PDF'}</summary>
       {live && (
         <label>
@@ -116,10 +127,17 @@ export function Connect({
           </select>
         </label>
       )}
+      {live && (
+        <label className="pick">
+          <input type="checkbox" checked={useText} onChange={(e) => setText(e.target.checked)} />
+          Use PDF text for AI answers. Relevant page excerpts go to Gemini with questions. Images require
+          separate approval.
+        </label>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          connect(link.trim(), slot);
+          connect(link.trim(), slot, useText);
         }}
       >
         <input
@@ -148,7 +166,7 @@ export function Connect({
               accept="application/pdf"
               hidden
               onChange={(e) => {
-                if (e.target.files?.[0]) connect(e.target.files[0], slot);
+                if (e.target.files?.[0]) connect(e.target.files[0], slot, useText);
               }}
             />
           </label>
@@ -164,8 +182,9 @@ export function Connect({
 }
 export function Viewer(
   props: Display & {
-    end?:()=>void;
-    signals?:import('../types').Submission[]
+    startFull?: boolean;
+    end?: () => void;
+    signals?: import('../types').Submission[];
     auto?: boolean;
     presentCard?: (card?: import('../utils/pages').StageState['card']) => void;
     card?: import('../utils/pages').StageState['card'];
@@ -176,21 +195,33 @@ export function Viewer(
   },
 ) {
   const { host, deck, page, go, edit, follow } = props;
-  const [full, setFull] = useState(false);
-  function advance(n:number){if(n>deck.count&&host){props.end?.();return}go(n)}
+  const [full, setFull] = useState(!!props.startFull);
+  const onFinal = !!props.card && !follow && !host;
+  const shownPage = onFinal ? deck.count + 1 : page;
+  function advance(n: number) {
+    if (n > deck.count && !host) {
+      if (props.card) follow?.();
+      return;
+    }
+    if (n > deck.count && host) {
+      props.end?.();
+      return;
+    }
+    go(n);
+  }
   useEffect(() => {
     if (!full) return;
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape') setFull(false);
       if (e.target instanceof HTMLSelectElement) return;
-      if (e.key === 'ArrowRight' && (page < deck.count || host)) advance(page + 1);
+      if (e.key === 'ArrowRight' && !onFinal) advance(shownPage + 1);
       if (e.key === 'ArrowLeft') {
-        if (page > 1) go(page - 1);
+        if (shownPage > 1) go(shownPage - 1);
       }
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [full, page, go, deck,props.end]);
+  }, [full, shownPage, go, deck, props.end, props.card, follow]);
 
   return (
     <section className="projection pdf-view">
@@ -213,6 +244,7 @@ export function Viewer(
           <div className="screen">
             <small>{props.card.label}</small>
             <h3>{props.card.title}</h3>
+            <Countdown deadline={props.card.deadline} />
             {props.card.bullets.map((b, i) => (
               <p key={i}>{b}</p>
             ))}
@@ -220,11 +252,11 @@ export function Viewer(
         ) : (
           <Art {...props} key={deck.key + page} />
         )}
-        {host&&<Signal items={props.signals||[]} talkId={pageId(deck,page)}/>}
-        <Pager {...props} go={advance} canEnd={host}/>
+        {host && <Signal items={props.signals || []} talkId={pageId(deck, page)} />}
+        <Pager {...props} page={shownPage} go={advance} canEnd={host || !!props.card} />
         <div className="between player">
           {host ? (
-            <button onClick={props.end}>Closing Q&A →</button>
+            <button onClick={props.end}>Slide {deck.count + 1} · Live Q&A →</button>
           ) : (
             <span>Questions go to slide {page}</span>
           )}

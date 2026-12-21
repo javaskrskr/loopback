@@ -5,14 +5,16 @@ import { renderPage, type Deck } from '../utils/pdf';
 import { pageId } from '../utils/pages';
 import type { UsageRecord } from '../types';
 export function HostTools({
-  roomName,talks,
+  roomName,
+  talks,
   restore,
   passcode,
   deck,
   page,
   onUsage,
 }: {
-  roomName?:string;talks: import('../types').TalkConfig[];
+  roomName?: string;
+  talks: import('../types').TalkConfig[];
   restore: (s: import('../utils/pages').StageState) => void;
   passcode: string;
   deck?: Deck;
@@ -109,8 +111,19 @@ export function HostTools({
           </div>
           {invite && (
             <div>
-              <QRCodeSVG size={142} value={location.origin + location.pathname + '#join=' + invite + (roomName?'&room='+encodeURIComponent(roomName):'')} />
-              <p>{roomName&&roomName+' · '}Guest code · {invite}</p>
+              <QRCodeSVG
+                size={142}
+                value={
+                  location.origin +
+                  location.pathname +
+                  '#join=' +
+                  invite +
+                  (roomName ? '&room=' + encodeURIComponent(roomName) : '')
+                }
+              />
+              <p>
+                {roomName && roomName + ' · '}Guest code · {invite}
+              </p>
               <small>Only share your deployed event URL. Localhost only works on this device.</small>
             </div>
           )}

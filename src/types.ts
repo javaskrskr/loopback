@@ -96,6 +96,7 @@ export interface QuestionCluster {
   sourceSubmissionIds: string[];
   status: 'unresolved' | 'answered';
   learningPrompt?:string;
+  learningPromptJa?:string;
   aiInstantAnswer?: string;
   aiInstantAnswerJa?: string;
   hostReply?: string;

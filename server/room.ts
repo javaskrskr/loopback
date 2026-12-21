@@ -15,15 +15,20 @@ const empty = (): Publication => ({
   sources: [],
   steer: '',
 });
-import { AsyncLocalStorage } from 'node:async_hooks'
-const context=new AsyncLocalStorage<string>()
-export const scope=()=>context.getStore()||''
-export function inRoom<T>(name:string,run:()=>T){return context.run(name,run)}
-const memoryRooms=new Map<string,{room:Room;expires:number;active:string}>()
-function memory(){
- let saved=memoryRooms.get(scope())
- if(!saved){saved={room:{entries:[],publication:empty(),overrides:{}},expires:0,active:''};memoryRooms.set(scope(),saved)}
- return saved
+import { AsyncLocalStorage } from 'node:async_hooks';
+const context = new AsyncLocalStorage<string>();
+export const scope = () => context.getStore() || '';
+export function inRoom<T>(name: string, run: () => T) {
+  return context.run(name, run);
+}
+const memoryRooms = new Map<string, { room: Room; expires: number; active: string }>();
+function memory() {
+  let saved = memoryRooms.get(scope());
+  if (!saved) {
+    saved = { room: { entries: [], publication: empty(), overrides: {} }, expires: 0, active: '' };
+    memoryRooms.set(scope(), saved);
+  }
+  return saved;
 }
 const ttl = 86400;
 const limit = 200;
@@ -51,12 +56,15 @@ async function transaction(commands: (string | number)[][]) {
 }
 
 function key(suffix: string) {
-  return 'loopback:' + loadEventConfig().eventId + ':' + (scope()?'space:'+scope()+':':'') + suffix;
+  return (
+    'loopback:' + loadEventConfig().eventId + ':' + (scope() ? 'space:' + scope() + ':' : '') + suffix
+  );
 }
 
 export async function readRoom(): Promise<Room> {
   if (roomMode() === 'memory') {
-    const local=memory().room; if (Date.now() >= memory().expires) {
+    const local = memory().room;
+    if (Date.now() >= memory().expires) {
       Object.assign(local, { entries: [], publication: empty(), overrides: {} });
     }
     return local;
@@ -91,9 +99,7 @@ export async function addSubmission(entry: Entry) {
 }
 
 export function approved(room: Room) {
-  return room.entries
-    .map((e) => e.submission)
-    .filter((s) => ['allow', 'mask_and_allow'].includes(s.guard.guard_action));
+  return room.entries.map((e) => e.submission).filter((s) => s.guard.guard_action === 'allow');
 }
 
 // Keep human edits separate from model snapshots, including while a new batch is in flight.
@@ -238,16 +244,32 @@ export async function syncRoom(
   }
 }
 
+export function ownSubmissions(room: Room, owner: string) {
+  return room.entries
+    .filter((e) => e.owner === owner && e.submission.guard.guard_action === 'allow')
+    .map((e) => e.submission);
+}
 export function roomView(room: Room, owner: string, host: boolean) {
   const submissions = room.entries.filter((e) => host || e.owner === owner).map((e) => e.submission);
   const mine = new Set(submissions.map((s) => s.id));
   const clusters = published(room);
   return {
-    heldCount:host?submissions.filter(s=>s.guard.guard_action==='quarantine_host_only').length:undefined,
-    checks:host?[]:submissions.filter(s=>s.guard.guard_action==='quarantine_host_only').map(s=>({id:s.id,guard:s.guard,talkId:s.talkId})),
+    heldCount: host ? submissions.filter((s) => s.guard.guard_action !== 'allow').length : undefined,
+    checks: host
+      ? []
+      : submissions
+          .filter((s) => s.guard.guard_action !== 'allow')
+          .map((s) => ({ id: s.id, guard: s.guard, talkId: s.talkId })),
     submissions: host
-      ? submissions.filter(s=>s.guard.guard_action!=='quarantine_host_only')
-      : submissions.filter((s) => s.guard.guard_action !== 'quarantine_host_only'),
+      ? submissions
+          .filter((s) => s.guard.guard_action === 'allow')
+          .map((s) => ({
+            ...s,
+            rawInput: '',
+            transcript: undefined,
+            guard: { guard_action: s.guard.guard_action },
+          }))
+      : ownSubmissions(room, owner),
     clusters: host
       ? clusters
       : clusters.flatMap((c) => {
