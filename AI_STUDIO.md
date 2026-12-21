@@ -144,7 +144,7 @@ gcloud meta list-files-for-upload
 gcloud run deploy loopback --source . --region asia-northeast1 --allow-unauthenticated
 ```
 
-Inspect the upload list before deploying. The included `.gcloudignore` excludes local secrets. Cloud Run source builds use the [Dockerfile](Dockerfile) in this checkout. It runs Node 24 as an unprivileged user. For live, add the settings above in Cloud Run under **Edit and deploy new revision → Variables & Secrets**, using [Secret Manager references](https://cloud.google.com/run/docs/configuring/services/secrets) for private values. Deploy the revision and check health. For a Vercel deployment, follow [the CLI instructions](README.md#hosting).
+Inspect the upload list before deploying. The included `.gcloudignore` excludes local secrets. Cloud Run source builds use the [Dockerfile](Dockerfile) in this checkout. It runs Node 24 as an unprivileged user. For live, add the settings above in Cloud Run under **Edit and deploy new revision → Variables & Secrets**, using [Secret Manager references](https://cloud.google.com/run/docs/configuring/services/secrets) for private values. Deploy the revision and check health. For a Vercel deployment, follow [the self-hosting guide](SELF_HOSTING.md#vercel).
 
 ### Rolling forward and back after publishing
 

@@ -1,11 +1,12 @@
 <p align="center">
-  <a href="https://loopback-qa.vercel.app/"><img src="public/loopback-preview.jpg" width="100%" alt="Loopback. Who wrote slide 32? Live audience Q&amp;A in English and Japanese."></a>
+  <a href="https://loopback-1.vercel.app/"><img src="public/loopback-preview.jpg" width="100%" alt="Loopback. Who wrote slide 32? Live audience Q&amp;A in English and Japanese."></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://loopback-qa.vercel.app/">Try Loopback</a></strong> &nbsp; · &nbsp;
-  <a href="https://loopback-qa.vercel.app/Loopback.mp4">Watch the 42-second demo</a> &nbsp; · &nbsp;
-  <a href="https://loopback-qa.vercel.app/#closing">Go straight to slide 32</a>
+  <strong><a href="https://loopback-1.vercel.app/">Try the demo</a></strong> &nbsp; · &nbsp;
+  <strong><a href="SELF_HOSTING.md">Deploy your own</a></strong> &nbsp; · &nbsp;
+  <a href="https://loopback-1.vercel.app/Loopback.mp4">Watch the 42-second demo</a> &nbsp; · &nbsp;
+  <a href="https://loopback-1.vercel.app/#closing">Go straight to slide 32</a>
 </p>
 
 <p align="center">
@@ -20,23 +21,25 @@ The speaker brings 31 slides. The audience writes the last one.
 
 Loopback groups questions as people ask them. Press Next at the end of a talk and the closing slide shows the top questions, short answers and the slides that prompted them. The speaker can present in English while attendees read along in Japanese.
 
+**Open source · MIT · Self-hosted.** The public site is a browser demo with sample answers. No sign-in or API key required. For a live room, the organizer deploys a copy and pays for their own Gemini, Redis and hosting usage. Attendees never need an API key.
+
 [Run locally](#run-on-your-laptop) · [Docker](#try-the-docker-replay) · [Set up a live event](AI_STUDIO.md) · [Architecture](#architecture) · [Contribute](CONTRIBUTING.md)
 
 ## Try it in a minute
 
-1. Open the [audience view](https://loopback-qa.vercel.app/#demo) on slide 5. Click **Try a Japanese question**, then **Send**.
+1. Open the [audience view](https://loopback-1.vercel.app/#demo) on slide 5. Click **Try a Japanese question**, then **Send**.
 2. Switch to **Host** in the same tab. Two people have now asked about switching languages mid-sentence. Open **Slide 32** to see their question in English.
 3. Exit the slideshow and return to **Audience**. Choose **日本語** and preview the Q&A. Open **My Build Pack** to take the question home as a project prompt.
 
 | Ask on slide 5 | Read the answer in Japanese | Take home a Build Pack |
 | :---: | :---: | :---: |
-| [![Question composed in Japanese](docs/media/question.jpg)](https://loopback-qa.vercel.app/#demo) | [![Japanese closing slide](docs/media/japanese.jpg)](https://loopback-qa.vercel.app/#closing) | [![Project prompt and starter](docs/media/pack.jpg)](https://loopback-qa.vercel.app/#pack) |
+| [![Question composed in Japanese](docs/media/question.jpg)](https://loopback-1.vercel.app/#demo) | [![Japanese closing slide](docs/media/japanese.jpg)](https://loopback-1.vercel.app/#closing) | [![Project prompt and starter](docs/media/pack.jpg)](https://loopback-1.vercel.app/#pack) |
 
 The public demo runs in your browser with an original practice deck and sample answers. It requires no account or API key. The example button matches a prepared question. New text stays local and receives no live AI translation.
 
 ## What the speaker sees
 
-[![Host overview with the grouped audience questions and draft answers on slide 32](docs/media/closing.jpg)](https://loopback-qa.vercel.app/#closing)
+[![Host overview with the grouped audience questions and draft answers on slide 32](docs/media/closing.jpg)](https://loopback-1.vercel.app/#closing)
 
 Open a topic to discuss it aloud or jump back to its source. After the talk, save a revised deck with the original pages intact. [See the host controls](docs/media/host.jpg).
 
@@ -47,7 +50,7 @@ Open a topic to discuss it aloud or jump back to its source. After the talk, sav
 | Answers | Prepared bilingual examples | Gemini moderation, grouping and slide context |
 | Build Pack | Local comparison project | Opt-in generation and optional verified email |
 
-To reproduce the static site, run `npm ci` and `npm run build:demo`, then serve `.loopback-local/site/` over HTTP. The walkthrough links to the [hosted MP4](https://loopback-qa.vercel.app/Loopback.mp4), distributed separately from the source. The standard build below includes the server and a recorded meetup.
+To reproduce the static site, run `npm ci` and `npm run build:demo`, then serve `.loopback-local/site/` over HTTP. The walkthrough links to the [hosted MP4](https://loopback-1.vercel.app/Loopback.mp4), distributed separately from the source. The standard build below includes the server and a recorded meetup.
 
 ## Try the Docker replay
 
@@ -158,31 +161,15 @@ The replay keeps the measured usage and latency. Demo contact details were redac
 
 The offline suite covers 32 cases, including simulated Responses from Google and Resend, ownership, queue cancellation, late replies and revision conflicts. A separate Redis test uses an isolated event. A local 31-page rehearsal opened the overview at page 32 with 16 optional detail cards. A 10-page test produced an 11-page PDF by default. A separate two-browser check used synthetic slides and simulated Google responses for live routing, post-event packs and deck edits. Delivery and Cloud Tasks have no production verification yet. Avoid claiming successful delivery based on a preview or provider acceptance.
 
-## Hosting
+## Deploy your own
 
-**Google AI Studio** supports importing from GitHub and publishing to Cloud Run. For exact steps, a paste-ready Build prompt and direct deployment from this folder, see [AI_STUDIO.md](AI_STUDIO.md).
+[Deploy to your Vercel account](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjavaskrskr%2Floopback&env=GEMINI_API_KEY,HOST_PASSCODE,UPSTASH_REDIS_REST_URL,UPSTASH_REDIS_REST_TOKEN&envDescription=Use%20your%20own%20Gemini%20key%2C%20private%20host%20code%20and%20Upstash%20credentials.&envLink=https%3A%2F%2Fgithub.com%2Fjavaskrskr%2Floopback%2Fblob%2Fmain%2FSELF_HOSTING.md) · [BYOK walkthrough](SELF_HOSTING.md) · [AI Studio and Cloud Run](AI_STUDIO.md)
 
-**Vercel** can deploy straight from this directory. Use the Vite preset, `npm run build`, output `dist`, and Node 24. Keep the root at this directory so Vercel sees the `api/` functions. For a replay-only site, leave production secrets unset.
+1. Create a Gemini key for your event in [Google AI Studio](https://aistudio.google.com/apikey) and a database in [Upstash](https://console.upstash.com/).
+2. In **your own project**, set the server secrets `GEMINI_API_KEY`, `HOST_PASSCODE` (a new private code), `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Keep credentials out of Git and client code.
+3. Deploy the repository root with `npm run build`. Check `/api/health` for `liveConfigured: true` and `room: "redis"`. Rehearse with a guest in another browser before sharing invites.
 
-```sh
-npx vercel@latest login
-npx vercel@latest link
-npx vercel@latest deploy
-npx vercel@latest deploy --prod
-```
-
-For a live event, configure [Upstash Redis REST](https://upstash.com/docs/redis/features/restapi) for a shared inbox across functions. Add these **Production** secrets through Project Settings or the CLI prompts. Use distinct random event and host codes. Keep the host code private.
-
-```sh
-npx vercel@latest env add GEMINI_API_KEY --environment production --sensitive
-npx vercel@latest env add HOST_PASSCODE --environment production --sensitive
-npx vercel@latest env add EVENT_PASSCODE --environment production --sensitive
-npx vercel@latest env add UPSTASH_REDIS_REST_URL --environment production --sensitive
-npx vercel@latest env add UPSTASH_REDIS_REST_TOKEN --environment production --sensitive
-npx vercel@latest deploy --prod
-```
-
-Optionally set `LOOPBACK_MANAGED=true` in Production before redeploying. Check `/api/health` for `liveConfigured: true` and `room: "redis"`. Preview deployments need their own settings and a separate database or event ID. See the [Vercel deployment](https://vercel.com/docs/cli/deploy) and [environment variable](https://vercel.com/docs/cli/env) guides.
+For a static demo like [the public site](https://loopback-1.vercel.app/), run `npm run build:demo` and serve only `.loopback-local/site/`. No server, live rooms or secrets are required. See [hosting options and checks](SELF_HOSTING.md).
 
 ## Reuse at another meetup
 

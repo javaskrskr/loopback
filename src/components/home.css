@@ -35,7 +35,8 @@
     button,
     .actions,
     nav a,
-    footer a,
+    .actions a,
+    footer a:not(.source-link),
     .kicker,
     .login-divider,
     .tour-heading,
@@ -82,9 +83,9 @@
 }
 .landing nav button,
 .landing nav .repo,
-.landing .actions button,
+.landing .actions :is(button, a),
 .lookup .btn,
-.landing footer a,
+.landing footer a:not(.source-link),
 .tour-card button,
 .tour-heading button {
   justify-content: center;
@@ -101,7 +102,7 @@
 }
 .landing nav button:hover,
 .landing nav .repo:hover,
-.landing .actions button:hover,
+.landing .actions :is(button, a):hover,
 .tour-card button:hover,
 .tour-heading button:hover:not(:disabled) {
   background: #ffffff16;
@@ -253,25 +254,26 @@
   justify-content: center;
   margin-bottom: 16px;
 }
-.landing .actions button,
+.landing .actions :is(button, a),
 .lookup .btn,
-.landing footer a {
+.landing footer a:not(.source-link) {
   min-height: 52px;
   padding: 0 24px;
   font-size: 17px;
 }
-.landing .actions button {
+.landing .actions :is(button, a) {
+  text-decoration: none;
   backdrop-filter: blur(10px);
   border-color: #ffffff50;
 }
 .landing .actions .primary,
-.landing footer a,
+.landing footer a:not(.source-link),
 .landing .lookup .btn {
   background: #f6f8fc;
   color: #151923;
 }
 .landing .actions .primary:hover,
-.landing footer a:hover,
+.landing footer a:not(.source-link):hover,
 .landing .lookup .btn:hover {
   background: #d8e6ff;
   color: #151923;
@@ -288,7 +290,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 4px clamp(10px, 3vw, 24px);
 }
 .invitation .demo-links .recover-link {
   margin: 0;
@@ -493,7 +496,10 @@
   background: radial-gradient(ellipse at 100% 140%, #14274a, transparent 66%), #0a0c10;
   align-items: center;
 }
-.landing footer a {
+.landing .source-link {
+  color: inherit;
+}
+.landing footer a:not(.source-link) {
   justify-self: end;
 }
 @media (max-width: 930px) {
@@ -569,7 +575,7 @@
     grid-template-columns: 1fr;
     padding: 56px var(--gutter);
   }
-  .landing footer a {
+  .landing footer a:not(.source-link) {
     justify-self: start;
   }
   .tour-heading {
@@ -634,7 +640,7 @@
   .landing .actions {
     gap: 8px;
   }
-  .landing .actions button {
+  .landing .actions :is(button, a) {
     font-size: 14px;
     min-height: 47px;
     padding: 0 14px;
@@ -654,7 +660,7 @@
   .landing .wordmark svg {
     display: none;
   }
-  .landing .actions button {
+  .landing .actions :is(button, a) {
     padding-inline: 10px;
     font-size: 13px;
   }
@@ -677,7 +683,7 @@
   .invitation .actions {
     margin-bottom: 6px;
   }
-  .invitation .actions button {
+  .invitation .actions :is(button, a) {
     min-height: 38px;
     font-size: 14px;
     padding: 6px 16px;

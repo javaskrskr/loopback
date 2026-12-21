@@ -25,6 +25,7 @@ import type { BuildBrief } from '../types';
 import { Recovery } from './Audience';
 const sandbox = import.meta.env.MODE === 'demo';
 const repo = 'https://github.com/javaskrskr/loopback';
+const deployGuide = repo + '/blob/main/SELF_HOSTING.md';
 
 function LightLoop() {
   return (
@@ -363,25 +364,34 @@ export function Home({
             <LightLoop />
             <div className="headline">
               <div className="kicker">
-                <i /> {sandbox ? 'Interactive demo · English / 日本語' : 'Live audience Q&A'}
+                <i /> {sandbox ? 'Open source · English / 日本語' : 'Live audience Q&A'}
               </div>
               <h1>Let the talk flow.</h1>
-              <p>Ask in English or Japanese. See the top questions and answers on the final slide.</p>
+              <p>
+                {sandbox
+                  ? 'Turn audience questions into a final Q&A slide. Try the sample talk without a key, or host your own with Gemini.'
+                  : 'Ask in English or Japanese. See the top questions and answers on the final slide.'}
+              </p>
             </div>
             <div className="entry-actions">
               {sandbox ? (
                 <>
                   <div className="actions">
                     <button className="primary" onClick={() => demo('ask')}>
-                      Ask a question <ArrowRight size={19} />
+                      Try demo <ArrowRight size={19} />
                     </button>
-                    <button onClick={() => demo('host')}>Try hosting</button>
+                    <a href={deployGuide} target="_blank" rel="noreferrer">
+                      Deploy your own <ArrowUpRight size={17} />
+                    </a>
                   </div>
                   <div className="demo-links">
+                    <button className="recover-link" onClick={() => demo('host')}>
+                      Try hosting
+                    </button>
                     <button className="recover-link" onClick={() => demo('closing')}>
                       See slide 32 <ArrowRight size={16} />
                     </button>
-                    <a className="recover-link" href="https://loopback-qa.vercel.app/Loopback.mp4">
+                    <a className="recover-link" href="https://loopback-1.vercel.app/Loopback.mp4">
                       Watch demo · 42s
                     </a>
                   </div>
@@ -514,15 +524,21 @@ export function Home({
       <Technology health={health} />
       <footer>
         <div>
-          <small>Open source · MIT license</small>
-          <h2>Make it yours.</h2>
+          <small>
+            Open source · MIT license ·{' '}
+            <a className="source-link" href={repo} target="_blank" rel="noreferrer">
+              GitHub ↗
+            </a>
+          </small>
+          <h2>Run your own event.</h2>
           <p>
-            Run Loopback at your next meetup. Explore the code, adapt the slides, or contribute a change.
+            Bring your own Gemini API key (BYOK). Deploy a copy on Vercel or Cloud Run, connect Upstash
+            Redis and invite your audience. You control the accounts and pay for usage. Guests never need
+            a key.
           </p>
         </div>
-        <a href={repo} target="_blank" rel="noreferrer">
-          <Github size={20} />
-          View on GitHub
+        <a href={deployGuide} target="_blank" rel="noreferrer">
+          Deployment guide
           <ArrowUpRight size={18} />
         </a>
       </footer>

@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => ({
               tag: 'meta',
               attrs: {
                 property: 'og:image',
-                content: 'https://loopback-qa.vercel.app/loopback-preview.jpg',
+                content: 'https://loopback-1.vercel.app/loopback-preview.jpg',
               },
             },
           ],
