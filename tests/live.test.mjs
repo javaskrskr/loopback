@@ -6,7 +6,9 @@ import { loadEventConfig } from '../server/utils.ts';
 import { inRoom, readRoom } from '../server/room.ts';
 import { slug, enter, issuePracticeCode } from '../server/access.ts';
 import { stageTopics, followPrompt, closingFrames, answerFor } from '../src/utils/live.ts';
-import { pageConfig, pageId } from '../src/utils/pages.ts';
+import { rehearsalAnswer } from '../src/utils/audioExamples.ts';
+import { localCard, overviewCard, overviewFrame, overviewParts } from '../src/utils/live.ts';
+import { pageConfig, pageId, examples } from '../src/utils/pages.ts';
 import { tryQuestion } from '../src/utils/demo.ts';
 
 const admin = randomUUID();
@@ -105,6 +107,7 @@ test('Closing questions follow every original page. Private routes have a prompt
   assert.ok(frames.slice(0, 3).every((f) => !f.slide));
   assert.equal(frames[3].slide.type, 'themes');
   assert.match(frames[3].slide.bullets[0], /6 asked · Slide 3 — What next/);
+  assert.match(frames[3].slide.bullets[0], /Try a controlled experiment/);
   assert.doesNotMatch(JSON.stringify(frames), /One more/);
   assert.equal(closingFrames(topics, cfg, true)[4].slide.bullets[0], b.cluster.aiInstantAnswer);
   assert.equal(
@@ -215,6 +218,8 @@ test('Japanese questions use Japanese responses and experiments even in a shared
   cluster.learningPrompt = 'Test offline mode.';
   cluster.learningPromptJa = 'オフラインで動作するか確認しましょう。';
   assert.equal(answerFor(item, cluster), cluster.aiInstantAnswerJa);
+  assert.equal(answerFor(item, cluster, false), cluster.aiInstantAnswer);
+  assert.match(followPrompt(item, cluster, cfg, false), /Test offline mode/);
   assert.match(followPrompt(item, cluster, cfg), /オフラインで動作/);
   assert.equal(answerFor({ ...item, lang: 'en' }, cluster), cluster.aiInstantAnswer);
   assert.equal(answerFor(item, { ...cluster, hostReply: 'Direct answer' }), 'Direct answer');
@@ -262,4 +267,67 @@ test('Recorded Japanese and English questions with the same intent reached one b
   assert.ok(languages.has('ja') && languages.has('en'));
   assert.match(topic.themeJa, /オフライン/);
   assert.match(answerFor(question, topic), /ローカル|オフライン/);
+});
+
+test('The 31-page rehearsal has English questions and bilingual answers before opening a topic', () => {
+  const source = { ...stage, key: 'audio-0123456789abcdef', count: 31 };
+  const event = pageConfig(loadEventConfig(), source);
+  const topics = stageTopics(
+    Object.entries(examples).map(([p, text]) => {
+      const { cluster } = tryQuestion(text, pageId(source, Number(p)), 'A', event);
+      const pair = rehearsalAnswer(Number(p));
+      assert.doesNotMatch(pair.canonicalQuestion + pair.aiInstantAnswer, /[ぁ-んァ-ヶ]/u);
+      assert.match(pair.canonicalQuestionJa, /[ぁ-んァ-ヶ]/u);
+      assert.match(pair.aiInstantAnswerJa, /[ぁ-んァ-ヶ]/u);
+      return { ...cluster, ...pair };
+    }),
+    event,
+  );
+  const card = overviewCard(topics, event);
+  assert.match(card.label, /32 \/ 32/);
+  assert.equal(card.bullets.length, 4);
+  assert.ok(card.bullets.every((line) => line.includes('Sample · ')));
+  const english = overviewParts(card.bullets[2]);
+  const japanese = overviewParts(localCard(card, true).bullets[2]);
+  assert.match(english.meta, /Slide 5/);
+  assert.match(english.question, /speaker switches/);
+  assert.match(english.answer, /Translation can lag/);
+  assert.match(japanese.answer, /訳が遅れる/);
+  assert.equal(localCard(card, false).title, 'What the room is asking');
+  assert.deepEqual(closingFrames(topics, event).at(-1).slide.bullets, card.bullets);
+  const edited = overviewFrame(31, [
+    { page: 5, label: 'Language', question: 'Can I switch?', answer: 'A revised answer' },
+  ]);
+  assert.match(edited.slide.bullets[0], /A revised answer/);
+});
+
+test('Stage and agenda sync carry only validated, masked public text in both languages', async () => {
+  const host = await open('Bilingual public stage');
+  const { passes } = await api({ ...host, action: 'passes', count: 1 });
+  const guest = await api({ name: 'Bilingual public stage', action: 'join-room', ...passes[0] });
+  const auth = { passcode: guest.token };
+  const card = {
+    overview: true,
+    label: 'Live',
+    title: 'Questions',
+    bullets: ['Answer'],
+    ja: {
+      label: '質問',
+      title: '質問と回答',
+      bullets: ['回答 sample@example.org'],
+      privateNote: 'discard me',
+    },
+  };
+  const bad = { ...card, ja: { ...card.ja, bullets: [{}] } };
+  await api({ ...host, action: 'present', stage: { ...stage, card: bad } }, 400);
+  await api({ ...host, action: 'present', stage: null, agendaCard: bad }, 400);
+  await api({ ...auth, action: 'present', stage: { ...stage, card } }, 403);
+  for (const deck of [true, false]) {
+    await api({ ...host, action: 'present', stage: deck ? { ...stage, card } : null, agendaCard: card });
+    const view = await api(auth);
+    const received = deck ? view.stage.card : view.agendaCard;
+    assert.equal(localCard(received, true).title, '質問と回答');
+    assert.equal(localCard(received, false).bullets[0], 'Answer');
+    assert.doesNotMatch(JSON.stringify(received), /example.org|discard me/);
+  }
 });

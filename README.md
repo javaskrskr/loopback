@@ -2,7 +2,20 @@
 
 Turn English and Japanese meetup questions into moderated Q&A, projector slides and a personal weekend project. Try the recorded Tokyo meetup first. Replay works without a Gemini key.
 
-**[Wire up AI Studio and publish Loopback](AI_STUDIO.md)** · [Event settings](event.config.json) · [Recorded run](src/data/demo-snapshot.json) · [MIT license](LICENSE)
+**[Wire up AI Studio and publish Loopback](AI_STUDIO.md)** · [Event settings](event.config.json) · [Recorded run](src/data/demo-snapshot.json) · [MIT license](LICENSE) · [Open-source readiness](OPEN_SOURCE_READINESS.md)
+
+[![CI](https://github.com/javaskrskr/loopback/actions/workflows/ci.yml/badge.svg)](https://github.com/javaskrskr/loopback/actions/workflows/ci.yml) · [Releases](https://github.com/javaskrskr/loopback/releases) · [Contribute](CONTRIBUTING.md) · [Conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability](SECURITY.md) · [Demo assets](ASSETS.md)
+
+## Try the Docker replay
+
+From a checkout of this repository, run the following commands with Docker running.
+
+```sh
+docker build -t loopback:local .
+docker run --rm -p 127.0.0.1:8080:8080 loopback:local
+```
+
+Open [localhost:8080](http://localhost:8080) and choose **Try the demo**. No cloud account is required. The image contains a recorded example. Supply live settings at runtime only.
 
 ## Run on your laptop
 
@@ -17,11 +30,11 @@ Open the localhost URL Vite prints. To request a different port use `npm run dev
 
 ### Walk through the demo
 
-1. Choose **Try the demo**. Switch between **Audience** and **Host** in rehearsal. Typed examples use local rules. The event snapshot contains an earlier synthetic Gemini run.
-2. In **Host**, connect a Google Drive PDF or open a local file. The recognized 31-page AI audio deck has 16 practice questions with sample answers. Other PDFs start empty. Switch to **Audience**, ask about slide 11 and save a private idea.
-3. Choose **Host → Present**. The last page is a live overview. With 10 original slides, the pager ends at 11. Press Next on slide 10 to see the most popular on-stage questions. Press Left to go straight back to slide 10. Try a two-minute pause, **Show themes now**, a topic, **View source** and **Back to Q&A**. Use the arrow keys to walk through ranked topics.
+1. Choose **Try the demo** for the audience view. On the homepage, **How it works** also offers direct entry to **Open host demo**, **Preview Q&A** and **Explore Build Pack**. Switch between **Audience** and **Host** in rehearsal. Typed examples use local rules. The event snapshot contains an earlier synthetic Gemini run.
+2. In **Host → Add your slides**, paste a Drive PDF link or choose a local file, then choose **Open for practice**. The recognized 31-page AI audio deck has 16 bilingual practice questions with authored sample answers. When a deck is already connected, use **Change slides · PDF or Google Drive** below the stage. Switch to **Audience → Preview Q&A** and select **日本語** to read them in Japanese. The demo does not translate newly typed questions. Other PDFs start empty. Switch to **Audience**, ask about slide 11 and save a private idea.
+3. Choose **Host → Present**. The last page is a live overview. With 10 original slides, the pager ends at 11. Press Next on slide 10 to see the most popular on-stage questions. On short screens, use the question controls to see all four answers without changing the slide number. Press Left to go straight back to slide 10. Try a two-minute pause, **Show themes now**, a topic, **View source** and **Back to Q&A**. Use the arrow keys to walk through ranked topics.
 4. **Exit** leaves the full-screen stage. Download the digest or the combined PDF. **Review deck** opens the overview. Enable **Include individual Q&A pages** to edit or export the optional detail cards. Save a private version to keep the changes. The original source is untouched.
-5. Return to **Audience**. Download **PDF + my notes** or open **My Build Pack**. Try the prompt for each question. Select any notes to include in a practice pack. Its starter is a small example with instructions that runs locally.
+5. Return to **Audience**. Open **Download slides** beside the language menu (the download icon on small screens) and choose **PDF + my notes** or open **My Build Pack**. Try the prompt for each question. Select any notes to include in a practice pack. Its starter is a small example with instructions that runs locally.
 
 ## Live mode
 
@@ -29,10 +42,10 @@ Copy `.env.example` to `.env` if needed. Use server secrets for `GEMINI_API_KEY`
 
 1. **Host an event** opens a named room or resumes it. Pick a fresh name per event. All configured hosts can open any room. Use **Generate guest passes** for one ID and secret per attendee, or **Room setup & slide analysis** for a four-hour QR invite. No new environment variables are needed per room.
 2. **Join as audience** takes the room name, guest ID and pass. Leave the ID blank for QR access. The server assigns a nickname tied to the guest pass, or to the browser for a QR guest. Share one CSV row per attendee, never the entire file. The guest ID cannot receive email.
-3. Upload a PDF you can distribute or share a downloadable Drive PDF. Selecting a talk slot is optional. Live sharing uses the PDF text for answers by default. Clear the checkbox before sharing to skip text extraction. **Read slide** and **Read all** separately authorize sending images to Gemini. An explicit slide summary takes precedence over extracted text. Use **Regroup questions** to refresh old answers.
-4. Keep presenting. The collector accepts text or voice. Decisions checks PII, harassment, injection, security and safety. Only allowed questions go to the room. Held text is removed before storage. Only the author sees the risk report. The host gets a count. Private notes and ideas stay local unless explicitly included in a pack or shared as a separate submission.
+3. In **Add your slides**, choose or drop a PDF you can distribute, or paste a downloadable Drive link. Select **Share with room** once. New live rooms start without demo questions. Selecting a talk slot is optional. Live sharing uses the PDF text for answers by default. Clear the checkbox before sharing to skip text extraction. **Read slide** and **Read all** separately authorize sending images to Gemini. An explicit slide summary takes precedence over extracted text. Use **Regroup questions** to refresh old answers.
+4. Keep presenting. The collector accepts text or up to 30 seconds of recorded speech through **Ask → Voice**. Decisions checks PII, harassment, injection, security and safety. Only allowed questions go to the room. Held text is removed before storage. Only the author sees the risk report. The host gets a count. Private notes and ideas stay local unless explicitly included in a pack or shared as a separate submission.
 5. A room lease coordinates automatic grouping. Keep the host tab open unless Cloud Tasks is configured. The projector shows a temporary count for new questions on the current page. No live approval or publish step is needed. Only stage-routed topics appear in Closing Q&A. Other accepted questions still get a practice prompt. Routing can be changed from **Question inbox & routing** or by the asker.
-6. The live overview is already in the presentation. Expand a topic to discuss it aloud, or jump to its source and back. **Exit → End event & start packs** closes submissions and runs consented requests. For a private edited export choose **Review deck**. **Apply AI edit** works on the selected closing card in live mode. A saved version can be viewed on reopening the source. Standalone slides and optional MC audio remain in the slide editor.
+6. The final overview shows up to four public questions and their draft answers in English. Each audience member can select **日本語** for Q&A, prompts, the timer and the PDF overview on their device. A written speaker reply takes precedence and stays in its original language. The original PDF and spoken remarks are unchanged. Expand a topic to discuss it aloud, or jump to its source and back. **Exit → End event & start packs** closes submissions and runs consented requests. For a private edited export choose **Review deck**. **Apply AI edit** works on the selected closing card in live mode. A saved version can be viewed on reopening the source. For a spoken wrap-up, select **Edit slides → Standalone slides & MC audio**, select the takeaway slide, then choose **Generate MC Audio**. This reads your script. There is no continuous stage recording or interpretation.
 7. **My Build Pack** offers immediate or after-event generation. Private notes and ideas start unchecked. Email delivery needs a separately verified address, Resend and consent. HTML and EML work without delivery. Save your private recovery code and room name. Anyone with those details can retrieve your stored pack.
 8. Use `LOOPBACK_MANAGED=true` for managed slide edits, briefs and starter generation. Google stores managed interactions. Look in **Behind the scenes** for actual model calls. The old single event remains available under **Join as audience → Have an older invite with just one code?** with distinct `EVENT_PASSCODE` and `HOST_PASSCODE`.
 
@@ -100,7 +113,7 @@ The replay keeps the measured usage and latency. Demo contact details were redac
 
 [The workflow smoke test](scripts/smoke-workflow.mjs) exercised a synthetic chart and a bilingual question through Gemini page analysis, Collector, Decision 2 moderation and routing, Hydrogen aggregation, a managed slide proposal, saved revision, host reply, opt-in brief and starter. The managed result reported `antigravity-preview-09-2026`. Tracked model usage for that run was about USD 0.13, a lower bound excluding probes, auxiliary guard calls, sandbox and infrastructure. No balance was confirmed. The 18-item recording above was preserved.
 
-The offline suite covers 29 cases, including simulated Responses from Google and Resend, ownership, queue cancellation, late replies and revision conflicts. A separate Redis test uses an isolated event. A local 31-page rehearsal opened the overview at page 32 with 16 optional detail cards. A 10-page test produced an 11-page PDF by default. A separate two-browser check used synthetic slides and simulated Google responses for live routing, post-event packs and deck edits. Delivery and Cloud Tasks have no production verification yet. Avoid claiming successful delivery based on a preview or provider acceptance.
+The offline suite covers 31 cases, including simulated Responses from Google and Resend, ownership, queue cancellation, late replies and revision conflicts. A separate Redis test uses an isolated event. A local 31-page rehearsal opened the overview at page 32 with 16 optional detail cards. A 10-page test produced an 11-page PDF by default. A separate two-browser check used synthetic slides and simulated Google responses for live routing, post-event packs and deck edits. Delivery and Cloud Tasks have no production verification yet. Avoid claiming successful delivery based on a preview or provider acceptance.
 
 ## Hosting
 

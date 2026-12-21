@@ -27,14 +27,19 @@ export function response(c: QuestionCluster) {
 export function japanese(s: Submission) {
   return s.lang === 'ja' || (s.lang === 'mixed' && /[ぁ-んァ-ヶ]/u.test(s.sanitizedInput));
 }
-export function answerFor(s: Submission, c?: QuestionCluster) {
-  return c?.hostReply || (japanese(s) && c?.aiInstantAnswerJa) || c?.aiInstantAnswer;
+export function answerFor(s: Submission, c?: QuestionCluster, ja = japanese(s)) {
+  return c?.hostReply || (ja && c?.aiInstantAnswerJa) || c?.aiInstantAnswer;
 }
-export function followPrompt(s: Submission, c: QuestionCluster | undefined, config: EventConfig) {
+export function followPrompt(
+  s: Submission,
+  c: QuestionCluster | undefined,
+  config: EventConfig,
+  ja = japanese(s),
+) {
   const t = config.talks.find((t) => t.id === s.talkId);
   const context = t ? t.badge + ' · ' + t.title : 'Earlier session';
   if (s.guard.guard_action === 'quarantine_host_only') return '';
-  if (japanese(s))
+  if (ja)
     return cleanText(
       context +
         '\n質問：' +
@@ -44,8 +49,8 @@ export function followPrompt(s: Submission, c: QuestionCluster | undefined, conf
           (c?.learningPrompt && /[ぁ-んァ-ヶ]/u.test(c.learningPrompt)
             ? c.learningPrompt
             : 'このテーマを具体例で説明して、理解を深めるための小さな実験と確認方法を提案してください。')) +
-        (answerFor(s, c)
-          ? '\n参考（' + (c?.hostReply ? '登壇者' : 'AI') + '）：' + answerFor(s, c)
+        (answerFor(s, c, ja)
+          ? '\n参考（' + (c?.hostReply ? '登壇者' : 'AI') + '）：' + answerFor(s, c, ja)
           : ''),
     );
   return cleanText(
@@ -61,7 +66,7 @@ export function followPrompt(s: Submission, c: QuestionCluster | undefined, conf
   );
 }
 export function localCard(card: StageCard | undefined, ja: boolean) {
-  return ja && card?.ja ? {...card, ...card.ja} : card;
+  return ja && card?.ja ? { ...card, ...card.ja } : card;
 }
 
 export function stageAnswer(c: QuestionCluster, ja = false) {
@@ -69,8 +74,18 @@ export function stageAnswer(c: QuestionCluster, ja = false) {
   const demo = c.decision.model === 'Local demo';
   const answer = (ja && c.aiInstantAnswerJa) || c.aiInstantAnswer;
   if (!answer) return ja ? '回答はまだありません' : 'No draft answer yet';
-  const label = demo ? (ja ? '回答例' : 'Sample') : (ja ? 'AI 回答' : 'AI');
+  const label = demo ? (ja ? '回答例' : 'Sample') : ja ? 'AI 回答' : 'AI';
   return label + (ja && !c.aiInstantAnswerJa ? ' (EN)' : '') + ' · ' + cleanText(answer);
+}
+
+export function overviewParts(bullet: string) {
+  const [line, ...answer] = bullet.split('\n');
+  const split = line.indexOf(' — ');
+  return {
+    meta: split < 0 ? '' : line.slice(0, split),
+    question: split < 0 ? line : line.slice(split + 3),
+    answer: answer.join('\n'),
+  };
 }
 
 export function overviewFrame(
@@ -93,11 +108,16 @@ export function overviewFrame(
             .slice(0, 4)
             .map((row) =>
               cleanText(
-                [row.label, row.askers ? row.askers + (ja ? '人が質問' : ' asked') : '', (ja ? 'スライド ' : 'Slide ') + row.page]
+                [
+                  row.label,
+                  row.askers ? row.askers + (ja ? '人が質問' : ' asked') : '',
+                  (ja ? 'スライド ' : 'Slide ') + row.page,
+                ]
                   .filter(Boolean)
                   .join(' · ') +
                   ' — ' +
-                  row.question + (row.answer ? '\n' + row.answer : ''),
+                  row.question +
+                  (row.answer ? '\n' + row.answer : ''),
               ),
             )
         : [ja ? '質問が届くとここに表示されます。' : 'Questions will appear here as they come in.'],
@@ -114,15 +134,20 @@ export function overview(topics: Topic[], config: EventConfig, ja = false) {
       askers: c.askedByCount,
       question: (ja && c.canonicalQuestionJa) || c.canonicalQuestion,
       answer: stageAnswer(c, ja),
-    })), ja,
+    })),
+    ja,
   );
 }
 export function overviewCard(topics: Topic[], config: EventConfig, withDeck = true): StageCard {
   function text(ja: boolean) {
     const slide = overview(topics, config, ja).slide!;
-    return {label: withDeck ? slide.badge : ja ? '質疑応答' : 'Live Q&A', title: slide.title, bullets: slide.bullets};
+    return {
+      label: withDeck ? slide.badge : ja ? '質疑応答' : 'Live Q&A',
+      title: slide.title,
+      bullets: slide.bullets,
+    };
   }
-  return {overview: true, ...text(false), ja: text(true)};
+  return { overview: true, ...text(false), ja: text(true) };
 }
 export function closingFrames(topics: Topic[], config: EventConfig, details = false) {
   const frames: Frame[] = config.talks.map((_, i) => ({

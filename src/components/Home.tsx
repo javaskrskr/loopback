@@ -7,78 +7,190 @@ import {
   Github,
   Eye,
   EyeOff,
-  Radio,
-  MessagesSquare,
+  ChevronDown,
+  Mic,
+  ShieldCheck,
+  Languages,
+  Network,
+  Bot,
+  Volume2,
   FileDown,
 } from 'lucide-react';
 import { postJson, restoreId, type HealthResponse } from '../utils/api';
 import { downloadBlob } from '../utils/exporters';
 import './home.css';
+import { Brand, loopPath } from './Brand';
+import { Tour, type DemoView } from './Tour';
 import type { BuildBrief } from '../types';
 import { Recovery } from './Audience';
 const repo = 'https://github.com/javaskrskr/loopback';
 
-function Waves() {
-  const canvas = useRef<HTMLCanvasElement>(null);
+function LightLoop() {
+  return (
+    <svg className="light-loop" viewBox="0 0 1000 500" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="spectrum" x1="0" y1=".4" x2="1" y2=".65">
+          <stop stopColor="#9ef4ff" />
+          <stop offset=".45" stopColor="#3c91ff" />
+          <stop offset="1" stopColor="#8078ff" />
+        </linearGradient>
+        <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="white" />
+          <stop offset=".45" stopColor="#e8faff" />
+          <stop offset=".95" stopColor="#aacdff" stopOpacity=".03" />
+        </linearGradient>
+        <linearGradient id="reflection" x1="0" y1="0" x2="0" y2="1">
+          <stop offset=".3" stopColor="#628dff" stopOpacity="0" />
+          <stop offset="1" stopColor="#9cdaff" />
+        </linearGradient>
+        <radialGradient id="halo-fade" gradientUnits="userSpaceOnUse" cx="500" cy="250" r="445">
+          <stop offset=".18" stopColor="white" stopOpacity="0" />
+          <stop offset=".46" stopColor="white" stopOpacity=".14" />
+          <stop offset=".83" stopColor="white" />
+        </radialGradient>
+        <mask id="halo-mask" maskUnits="userSpaceOnUse" x="-350" y="-350" width="1700" height="1200">
+          <rect x="-350" y="-350" width="1700" height="1200" fill="url(#halo-fade)" />
+        </mask>
+        <path id="orbit" d={loopPath} pathLength="2250" />
+        {[70, 32, 14, 5].map((n) => (
+          <filter key={n} id={'blur' + n} x="-60%" y="-70%" width="220%" height="240%">
+            <feGaussianBlur stdDeviation={n} />
+          </filter>
+        ))}
+      </defs>
+      <g className="halo" stroke="url(#spectrum)">
+        <use href="#orbit" strokeWidth="108" opacity=".64" filter="url(#blur70)" />
+        <use href="#orbit" strokeWidth="49" filter="url(#blur32)" />
+        <use href="#orbit" strokeWidth="22" filter="url(#blur14)" />
+        <use href="#orbit" stroke="url(#reflection)" strokeWidth="48" filter="url(#blur32)" />
+        <use href="#orbit" stroke="url(#reflection)" strokeWidth="23" filter="url(#blur14)" />
+        <use href="#orbit" stroke="url(#rim)" strokeWidth="20" filter="url(#blur5)" />
+        <use href="#orbit" stroke="url(#rim)" strokeWidth="8" />
+        <use
+          href="#orbit"
+          strokeWidth="30"
+          stroke="#ffffff"
+          strokeDasharray="192 933"
+          strokeLinecap="round"
+          filter="url(#blur14)"
+          className="glint"
+        />
+      </g>
+    </svg>
+  );
+}
+
+const systems = [
+  ['Voice questions', Mic],
+  ['Safety screening', ShieldCheck],
+  ['Bilingual answers', Languages],
+  ['Parallel routing · Swarm', Network],
+  ['Managed Agent', Bot],
+  ['Closing audio', Volume2],
+] as const;
+
+function TechMenu() {
+  const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    const node = canvas.current!,
-      ctx = node.getContext('2d')!;
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    let id = 0,
-      prev = -100;
-    function draw(time: number) {
-      if (!motion.matches) id = requestAnimationFrame(draw);
-      if (time - prev < 32) return;
-      prev = time;
-      const { width: w, height: h } = node.getBoundingClientRect();
-      const ratio = Math.min(2, devicePixelRatio);
-      if (!w || !h) return;
-      if (node.width !== Math.round(w * ratio) || node.height !== Math.round(h * ratio)) {
-        node.width = Math.round(w * ratio);
-        node.height = Math.round(h * ratio);
-      }
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      const t = time * 0.00028;
-      for (let i = 0; i < 66; i++) {
-        const z = i / 65;
-        ctx.fillStyle =
-          'hsla(' + (188 + 61 * z) + ',93%,' + (44 + 15 * z) + '%,' + (0.42 + 0.44 * z) + ')';
-        ctx.beginPath();
-        for (let j = 0; j <= 182; j++) {
-          const u = j / 182,
-            a = u * 2 * Math.PI;
-          const phase = a + 0.53 * Math.sin(t) + z * 0.77;
-          const width = 0.39 + 0.067 * Math.cos(phase * 3 + t + z * 3);
-          const x = w * (0.5 + width * Math.sin(a + z * 0.62));
-          const y =
-            h *
-            (0.49 +
-              0.246 * Math.sin(2 * a + z * 2.85 + 0.56 * Math.sin(t)) +
-              0.096 * Math.sin(3 * phase + t) +
-              0.13 * (z - 0.5));
-          const size = (0.0014 + 0.0011 * (1 + Math.sin(phase + t))) * Math.min(w, h);
-          ctx.moveTo(x + size, y);
-          ctx.arc(x, y, size, 0, Math.PI * 2);
-        }
-        ctx.fill();
-      }
+    function outside(e: PointerEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) ref.current.open = false;
     }
-    function reset() {
-      cancelAnimationFrame(id);
-      prev = -100;
-      draw(performance.now());
-    }
-    const observer = new ResizeObserver(reset);
-    observer.observe(node);
-    motion.addEventListener('change', reset);
-    return () => {
-      observer.disconnect();
-      motion.removeEventListener('change', reset);
-      cancelAnimationFrame(id);
-    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
   }, []);
-  return <canvas className="waves" ref={canvas} aria-hidden="true" />;
+  return (
+    <details
+      className="tech-menu"
+      ref={ref}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          ref.current!.open = false;
+          ref.current!.querySelector('summary')?.focus();
+        }
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+      }}
+    >
+      <summary>
+        Technology <ChevronDown size={15} />
+      </summary>
+      <div>
+        {systems.map(([name, Icon], i) => (
+          <a
+            href={'#system-' + i}
+            key={name}
+            onClick={() => {
+              const section = document.getElementById('system-' + i) as HTMLDetailsElement;
+              section.open = true;
+              ref.current!.open = false;
+            }}
+          >
+            <Icon size={21} />
+            {name}
+          </a>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function Technology({ health }: { health?: HealthResponse }) {
+  const models = health?.models;
+  const features = [
+    [
+      models?.fast,
+      'In a live room, tap Ask → Voice to send up to 30 seconds. Gemini transcribes English, Japanese or a mix, then associates the question with a slide. The stage microphone stays off.',
+    ],
+    [
+      models?.decision,
+      'The Decisions API screens for personal information, harassment, injection and security or safety risks. Held submissions stay out of the public Q&A.',
+    ],
+    [
+      models?.reasoning,
+      'Gemini groups similar questions on each slide and drafts an answer with a reason, using available page context. The presenter sees English. Guests can switch to 日本語 on their phones.',
+    ],
+    [
+      models?.decision,
+      'Loopback sends a Decisions API request for each group in parallel. This is the app’s swarm pattern. It ranks suitable topics by audience size, relevance and routing confidence.',
+    ],
+    [
+      health?.managed ? 'Antigravity · configured' : health ? 'Direct Gemini mode' : undefined,
+      'When enabled, the agent handles requested slide edits, Build Pack briefs and starter demos. Google stores these requests. Live question grouping runs separately.',
+    ],
+    [
+      models?.tts,
+      'In the standalone slide editor, select the takeaway slide and choose Generate MC Audio. Gemini reads your wrap-up script on demand. Spoken comments on stage are not translated live.',
+    ],
+  ];
+  return (
+    <section id="technology">
+      <div>
+        <small>Inside Loopback</small>
+        <h2>
+          What runs
+          <br />
+          behind the talk?
+        </h2>
+        <p>
+          These tools run in live rooms. The demo uses recorded or sample answers. Check room activity in
+          the host view for model calls.
+        </p>
+      </div>
+      <div className="services">
+        {features.map(([model, body], i) => (
+          <details key={i} id={'system-' + i} open={i === 0}>
+            <summary>
+              <small>0{i + 1}</small>
+              {systems[i][0]}
+            </summary>
+            <p>{body}</p>
+            {model && <small>{model}</small>}
+          </details>
+        ))}
+      </div>
+    </section>
+  );
 }
 type GoogleIdentity = {
   initialize(options: { client_id: string; callback: (result: { credential: string }) => void }): void;
@@ -166,7 +278,7 @@ export function Home({
 }: {
   health?: HealthResponse;
   join: (token: string) => Promise<void>;
-  demo: () => void;
+  demo: (view?: DemoView) => void;
   legacy: () => void;
   recover: (brief: BuildBrief) => void;
 }) {
@@ -224,55 +336,46 @@ export function Home({
     }
   }
   return (
-    <main className="landing">
+    <main className={mode ? 'landing' : 'landing welcome'}>
       <header>
         <button className="wordmark" onClick={() => open('')}>
-          <svg width="40" height="36" viewBox="0 0 39 32" fill="none" aria-hidden="true">
-            <path
-              d="M17 22C9 30 2 25 3 18C4 10 10 5 16 9L24 22C30 29 36 21 36 14C36 6 28 4 23 10L16 21"
-              stroke="currentColor"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-          </svg>
-          loopback
+          <Brand />
         </button>
         <nav>
           <a href="#how">How it works</a>
+          <TechMenu />
           <a href={repo} target="_blank" rel="noreferrer" className="repo">
             <Github size={18} />
             GitHub
             <ArrowUpRight size={15} />
           </a>
-          <button onClick={demo}>
+          <button onClick={() => demo()}>
             Try the demo <ArrowUpRight size={17} />
           </button>
         </nav>
       </header>
       <section className="hero">
         {!mode ? (
-          <article>
-            <div className="kicker">
-              <i /> Live audience Q&A
+          <article className="invitation">
+            <LightLoop />
+            <div className="headline">
+              <div className="kicker">
+                <i /> Live audience Q&A
+              </div>
+              <h1>Let the talk flow.</h1>
+              <p>Ask in English or Japanese. See the top questions and answers on the final slide.</p>
             </div>
-            <h1>
-              Let the talk
-              <br />
-              <span>flow.</span>
-            </h1>
-            <p>
-              Ask from any slide. Loopback groups the room’s questions while the speaker presents, then
-              brings them back for the finale.
-            </p>
-            <div className="actions">
-              <button className="primary" onClick={() => open('guest')}>
-                Join as audience <ArrowRight size={19} />
+            <div className="entry-actions">
+              <div className="actions">
+                <button className="primary" onClick={() => open('guest')}>
+                  Join as audience <ArrowRight size={19} />
+                </button>
+                <button onClick={() => open('host')}>Host an event</button>
+              </div>
+              <button className="recover-link" onClick={() => open('pack')}>
+                <FileDown size={16} /> Open my saved Build Pack
               </button>
-              <button onClick={() => open('host')}>Host an event</button>
             </div>
-            <button className="recover-link" onClick={() => open('pack')}>
-              <FileDown size={16} /> Open my saved Build Pack
-            </button>
           </article>
         ) : mode === 'pack' ? (
           <article className="lookup">
@@ -381,36 +484,10 @@ export function Home({
             </small>
           </form>
         )}
-        <Waves />
+        {mode && <LightLoop />}
       </section>
-      <section id="how">
-        <h2>From the first slide to the next idea.</h2>
-        <div>
-          {[
-            [
-              'Ask in the moment',
-              'Send text or a short voice clip. Gemini transcribes audio. The Decisions API checks for sensitive or harmful content before grouping.',
-            ],
-            [
-              'See the room’s questions',
-              'Gemini groups related questions and drafts answers. Parallel Decisions API calls rank topics for the closing slides. The speaker can jump to any source page.',
-            ],
-            [
-              'Take an idea home',
-              'Every accepted question gets a practice prompt. Choose what goes into your personal Build Pack. Where enabled, a Managed Agent drafts the pack and helps the host edit slides.',
-            ],
-          ].map(([title, body], i) => (
-            <article key={title}>
-              <div className="step-icon">
-                {[<Radio />, <MessagesSquare />, <FileDown />][i]}
-                <small>0{i + 1}</small>
-              </div>
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+      <Tour demo={demo} />
+      <Technology health={health} />
       <footer>
         <div>
           <small>Open source · MIT license</small>

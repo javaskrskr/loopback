@@ -1,6 +1,8 @@
+import { OverviewGrid } from './OverviewGrid';
+import { overviewParts } from '../utils/live';
 import { Signal, Countdown } from './Live';
 import { useState, useRef, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Maximize, Pencil, Undo2, Download, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize, Pencil, Undo2, Download, X, FileUp } from 'lucide-react';
 import { renderPage, paint, exportPdf, type Deck } from '../utils/pdf';
 import { driveId, type Layer, type PageEdits, pageId } from '../utils/pages';
 import type { TalkConfig, SlideItem } from '../types';
@@ -58,7 +60,7 @@ function Art({
     </div>
   );
 }
-function Pager({ deck, page, go, talks, canEnd }: Display & { canEnd?: boolean }) {
+function Pager({ deck, page, go, talks, canEnd, ja }: Display & { canEnd?: boolean; ja?: boolean }) {
   const count = deck.count + (canEnd === undefined ? 0 : 1);
   return (
     <div className="pdf-pager">
@@ -74,7 +76,7 @@ function Pager({ deck, page, go, talks, canEnd }: Display & { canEnd?: boolean }
         ))}
         {canEnd !== undefined && (
           <option disabled={!canEnd} value={count}>
-            {count} / {count} · Live Q&A overview
+            {count} / {count} · {ja ? '質疑応答' : 'Live Q&A overview'}
           </option>
         )}
       </select>
@@ -105,83 +107,124 @@ export function Connect({
 }) {
   const [useText, setText] = useState(true);
   const [slot, assign] = useState('');
-  const [link, set] = useState(initial);
-  return (
-    <details className="settings" open={!active && (!!initial || live)}>
-      <summary>{active ? 'Change slides' : 'Connect a Google Drive PDF'}</summary>
-      {live && (
-        <label>
-          Presentation
-          <select
-            aria-label="Presentation slot"
-            className="input"
-            value={slot}
-            onChange={(e) => assign(e.target.value)}
-          >
-            <option value="">Use PDF title</option>
-            {talks.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.badge} · {t.title}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {live && (
-        <label className="pick">
-          <input type="checkbox" checked={useText} onChange={(e) => setText(e.target.checked)} />
-          Use PDF text for AI answers. Relevant page excerpts go to Gemini with questions. Images require
-          separate approval.
-        </label>
-      )}
-      <form
-        onSubmit={(e) => {
+  const [link, set] = useState(driveId(initial) ? initial : '');
+  const [file, choose] = useState<File>();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [dragging, drag] = useState(false);
+  const body = (
+    <form
+      className="deck-connect"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!loading && (file || driveId(link.trim()))) connect(file || link.trim(), slot, useText);
+      }}
+    >
+      <button
+        className={'drop-pdf' + (dragging ? ' over' : '')}
+        type="button"
+        onClick={() => fileInput.current?.click()}
+        disabled={loading}
+        onDragOver={(e) => {
           e.preventDefault();
-          connect(link.trim(), slot, useText);
+          drag(true);
+        }}
+        onDragLeave={() => drag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          drag(false);
+          if (!loading && e.dataTransfer.files[0]) choose(e.dataTransfer.files[0]);
         }}
       >
-        <input
-          type="url"
-          className="input"
-          aria-label="Google Drive PDF link"
-          placeholder="Paste Drive PDF link"
-          value={link}
-          onChange={(e) => set(e.target.value)}
-        />
-        <button className="btn" disabled={!driveId(link.trim()) || loading}>
-          {live ? 'Share with room' : 'Connect'}
+        <FileUp size={27} strokeWidth={1.5} />
+        <strong>{file?.name || 'Choose a PDF'}</strong>
+        <small>{file ? 'Choose another file' : 'or drop it here'}</small>
+      </button>
+      <input
+        type="file"
+        accept="application/pdf"
+        hidden
+        ref={fileInput}
+        onChange={(e) => {
+          if (e.target.files?.[0]) choose(e.target.files[0]);
+          e.target.value = '';
+        }}
+      />
+      {file ? (
+        <button className="link" type="button" onClick={() => choose(undefined)}>
+          Remove file
         </button>
-      </form>
+      ) : (
+        <label>
+          Or use a Google Drive PDF
+          <input
+            type="url"
+            className="input"
+            aria-label="Google Drive PDF link"
+            placeholder="Paste a downloadable Drive link"
+            value={link}
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+      )}
+      {live && (
+        <>
+          <label className="pick">
+            <input type="checkbox" checked={useText} onChange={(e) => setText(e.target.checked)} />
+            Use slide text for answers. Relevant excerpts go to Gemini. Images require separate approval.
+          </label>
+          <details>
+            <summary>Match to an agenda talk (optional)</summary>
+            <select
+              aria-label="Presentation slot"
+              className="input"
+              value={slot}
+              onChange={(e) => assign(e.target.value)}
+            >
+              <option value="">Use PDF title</option>
+              {talks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.badge} · {t.title}
+                </option>
+              ))}
+            </select>
+          </details>
+        </>
+      )}
+      <button
+        type="submit"
+        className="btn btn-primary"
+        disabled={(!file && !driveId(link.trim())) || loading}
+      >
+        {loading ? 'Opening…' : live ? 'Share with room' : 'Open for practice'}
+      </button>
       <small>
         {live
-          ? 'Only share files you can distribute. Attendees can save a copy. Uploads stay in room storage up to 24 hours. Model analysis is separate.'
-          : 'Use a downloadable Drive PDF or open a file on this device.'}
+          ? 'Attendees can save a copy. Only share files you can distribute. Uploaded files stay in room storage for up to 24 hours.'
+          : 'Only visible to you. Practice questions stay out of live rooms.'}
       </small>
-      <div className="between">
-        {
-          <label className="link file-btn">
-            {live ? 'Upload PDF & share with room' : 'Open local PDF'}
-            <input
-              type="file"
-              accept="application/pdf"
-              hidden
-              onChange={(e) => {
-                if (e.target.files?.[0]) connect(e.target.files[0], slot, useText);
-              }}
-            />
-          </label>
-        }
-        {active && (
-          <button className="link" onClick={() => connect('')}>
-            Disconnect
-          </button>
-        )}
-      </div>
+      {active && (
+        <button type="button" className="link" disabled={loading} onClick={() => connect('')}>
+          Disconnect
+        </button>
+      )}
+    </form>
+  );
+  return active ? (
+    <details className="settings change-deck">
+      <summary>Change slides · PDF or Google Drive</summary>
+      {body}
     </details>
+  ) : (
+    <section className="card add-deck">
+      <h2>Add your slides</h2>
+      {body}
+    </section>
   );
 }
 export function Viewer(
   props: Display & {
+    ja?: boolean;
+    preview?: () => void;
     startFull?: boolean;
     end?: () => void;
     signals?: import('../types').Submission[];
@@ -196,11 +239,13 @@ export function Viewer(
 ) {
   const { host, deck, page, go, edit, follow } = props;
   const [full, setFull] = useState(!!props.startFull);
+  const ja = props.ja;
   const onFinal = !!props.card && !follow && !host;
   const shownPage = onFinal ? deck.count + 1 : page;
   function advance(n: number) {
     if (n > deck.count && !host) {
       if (props.card) follow?.();
+      else props.preview?.();
       return;
     }
     if (n > deck.count && host) {
@@ -226,14 +271,24 @@ export function Viewer(
   return (
     <section className="projection pdf-view">
       <div className="between">
-        <h3>{host ? 'Stage screen' : follow ? 'Selected slide' : 'Following stage'}</h3>
+        <h3>
+          {host
+            ? 'Stage screen'
+            : follow
+              ? ja
+                ? '選択中のスライド'
+                : 'Selected slide'
+              : ja
+                ? '登壇者の画面'
+                : 'Following stage'}
+        </h3>
         {host ? (
           <button className="link" onClick={edit}>
             <Pencil size={14} /> Edit slides
           </button>
         ) : follow ? (
           <button className="link" onClick={follow}>
-            Follow stage
+            {ja ? '登壇者の画面に戻る' : 'Follow stage'}
           </button>
         ) : (
           <small>{props.talks[page - 1]?.speaker}</small>
@@ -241,28 +296,62 @@ export function Viewer(
       </div>
       <div className={'project' + (full ? ' presenting' : '')}>
         {!host && props.card && !follow ? (
-          <div className="screen">
+          <div className="public-qa" lang={ja ? 'ja' : 'en'}>
             <small>{props.card.label}</small>
             <h3>{props.card.title}</h3>
             <Countdown deadline={props.card.deadline} />
-            {props.card.bullets.map((b, i) => (
-              <p key={i}>{b}</p>
-            ))}
+            {props.card.overview ? (
+              <OverviewGrid full={full} ja={ja} content={JSON.stringify(props.card.bullets)}>
+                {props.card.bullets.map((bullet, i) => {
+                  const { meta, question, answer } = overviewParts(bullet);
+                  return (
+                    <article key={i}>
+                      {meta && <small>{meta}</small>}
+                      <strong>{question}</strong>
+                      {answer && <span className="qa-copy">{answer}</span>}
+                    </article>
+                  );
+                })}
+              </OverviewGrid>
+            ) : (
+              props.card.bullets.map((b, i) => (
+                <p key={i} className="qa-copy">
+                  {b}
+                </p>
+              ))
+            )}
           </div>
         ) : (
           <Art {...props} key={deck.key + page} />
         )}
         {host && <Signal items={props.signals || []} talkId={pageId(deck, page)} />}
-        <Pager {...props} page={shownPage} go={advance} canEnd={host || !!props.card} />
+        <Pager
+          {...props}
+          page={shownPage}
+          go={advance}
+          canEnd={host || !!props.card || !!props.preview}
+        />
         <div className="between player">
           {host ? (
             <button onClick={props.end}>Slide {deck.count + 1} · Live Q&A →</button>
+          ) : props.preview ? (
+            <button onClick={props.preview}>
+              {props.card
+                ? ja
+                  ? 'スライドに戻る'
+                  : 'Back to slides'
+                : ja
+                  ? '質疑応答を見る'
+                  : 'Preview Q&A'}
+            </button>
           ) : (
-            <span>Questions go to slide {page}</span>
+            <span>
+              {ja ? '質問先のスライド' : 'Questions go to slide'} {page}
+            </span>
           )}
           <button onClick={() => setFull(!full)}>
             {full ? <X size={15} /> : <Maximize size={15} />}
-            {full ? 'Exit' : host ? 'Present' : 'Expand'}
+            {full ? (ja ? '閉じる' : 'Exit') : host ? 'Present' : ja ? '拡大' : 'Expand'}
           </button>
         </div>
       </div>

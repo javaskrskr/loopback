@@ -57,19 +57,31 @@ export async function deckChunk(id: string, index: number) {
 function validText(value: unknown): value is CardText {
   if (!value || typeof value !== 'object') return false;
   const card = value as CardText;
-  return typeof card.title === 'string' && typeof card.label === 'string' &&
-    Array.isArray(card.bullets) && card.bullets.every((v) => typeof v === 'string');
+  return (
+    typeof card.title === 'string' &&
+    typeof card.label === 'string' &&
+    Array.isArray(card.bullets) &&
+    card.bullets.every((v) => typeof v === 'string')
+  );
 }
 
 export function validCard(card: StageCard) {
-  return validText(card) && (card.ja === undefined || validText(card.ja)) && JSON.stringify(card).length <= 20000;
+  return (
+    validText(card) &&
+    (card.ja === undefined || validText(card.ja)) &&
+    JSON.stringify(card).length <= 20000
+  );
 }
 
 export function publicCard(card: StageCard): StageCard {
   const text = ({ label, title, bullets }: CardText) => ({
-    label: cleanText(label), title: cleanText(title), bullets: bullets.map(cleanText),
+    label: cleanText(label),
+    title: cleanText(title),
+    bullets: bullets.map(cleanText),
   });
-  return {...text(card), ja: card.ja && text(card.ja),
+  return {
+    ...text(card),
+    ja: card.ja && text(card.ja),
     overview: card.overview === true ? true : undefined,
     deadline: Number.isSafeInteger(card.deadline) ? card.deadline : undefined,
   };

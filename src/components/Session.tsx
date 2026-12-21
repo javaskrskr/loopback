@@ -1,4 +1,4 @@
-import { answerFor, japanese } from '../utils/live';
+import { answerFor } from '../utils/live';
 import { GuardDetail, Learn } from './Live';
 import { useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Maximize, MessageCircle, X } from 'lucide-react';
@@ -11,13 +11,29 @@ export const routes = {
   konshinkai_topic: 'Networking',
 };
 export type Edit = (ids: string[], field: 'preference' | 'route' | 'reply', value: string) => void;
-export function Dest({ value, change }: { value: RouteLane; change: (v: string) => void }) {
+export function Dest({
+  value,
+  change,
+  ja,
+}: {
+  value: RouteLane;
+  change: (v: string) => void;
+  ja?: boolean;
+}) {
+  const labels = ja
+    ? {
+        stage_qa: '会場で回答',
+        ai_instant_answer: 'AI 回答',
+        speaker_followup: '登壇者に確認',
+        konshinkai_topic: '懇親会',
+      }
+    : routes;
   return (
     <label className="destination">
-      {routes[value]} <ChevronDown size={13} />
+      {labels[value]} <ChevronDown size={13} />
       <select aria-label="Change destination" value={value} onChange={(e) => change(e.target.value)}>
-        <option value="">Automatic</option>
-        {Object.entries(routes).map(([id, title]) => (
+        <option value="">{ja ? '自動' : 'Automatic'}</option>
+        {Object.entries(labels).map(([id, title]) => (
           <option value={id} key={id}>
             {title}
           </option>
@@ -92,6 +108,7 @@ export function Agenda({
 }
 
 export function Questions({
+  ja,
   jump,
   items,
   clusters,
@@ -100,6 +117,7 @@ export function Questions({
   edit,
 }: {
   jump?: (id: string) => void;
+  ja: boolean;
   items: Submission[];
   clusters: QuestionCluster[];
   config: EventConfig;
@@ -109,12 +127,16 @@ export function Questions({
   return (
     <section className="mine">
       <h2>
-        Your questions <span className="count">{items.length}</span>
+        {ja ? 'あなたの質問' : 'Your questions'} <span className="count">{items.length}</span>
       </h2>
-      {!items.length && <p className="quiet">You’ll see replies here as they come in.</p>}
+      {!items.length && (
+        <p className="quiet">
+          {ja ? '回答が届くとここに表示されます。' : 'You’ll see replies here as they come in.'}
+        </p>
+      )}
       {items.map((s) => {
         const c = clusters.find((c) => c.sourceSubmissionIds.includes(s.id));
-        const answer = answerFor(s, c);
+        const answer = answerFor(s, c, ja);
         return (
           <article key={s.id} className={highlight === s.id ? 'recent' : ''}>
             <div className="between">
@@ -130,21 +152,32 @@ export function Questions({
                 {s.guard.guard_action === 'mask_and_allow' && ' · Details hidden'}
               </small>
               {c ? (
-                <Dest value={c.decision.route} change={(v) => edit([s.id], 'preference', v)} />
+                <Dest ja={ja} value={c.decision.route} change={(v) => edit([s.id], 'preference', v)} />
               ) : (
-                <small>Grouping…</small>
+                <small>{ja ? '集計中…' : 'Grouping…'}</small>
               )}
             </div>
             <p>{s.sanitizedInput}</p>
-            <GuardDetail guard={s.guard} />
-            <Learn item={s} cluster={c} config={config} />
+            <GuardDetail ja={ja} guard={s.guard} />
+            <Learn item={s} ja={ja} cluster={c} config={config} />
             {answer && c && (
               <details open={highlight === s.id}>
                 <summary>
-                  <MessageCircle size={14} /> {c.hostReply ? 'Host reply' : 'AI answer'}{' '}
+                  <MessageCircle size={14} />{' '}
+                  {c.hostReply
+                    ? ja
+                      ? '登壇者の回答（原文）'
+                      : 'Host reply'
+                    : c.decision.model === 'Local demo'
+                      ? ja
+                        ? '回答例'
+                        : 'Sample answer'
+                      : ja
+                        ? 'AI 回答'
+                        : 'AI answer'}{' '}
                   <ChevronDown size={14} />
                 </summary>
-                <p lang={!c.hostReply && japanese(s) ? 'ja' : undefined}>{answer}</p>
+                <p lang={!c.hostReply && ja && c.aiInstantAnswerJa ? 'ja' : undefined}>{answer}</p>
               </details>
             )}
           </article>

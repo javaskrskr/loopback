@@ -1,8 +1,8 @@
+import { Brand } from './components/Brand';
 import { rehearsalAnswer } from './utils/audioExamples';
-import { localCard, overviewCard } from './utils/live';
+import { localCard, overviewCard, stageTopics } from './utils/live';
 import { Home, Passes } from './components/Home';
 import { Closing, Themes, PersonalPDF, GuardDetail, Learn, Countdown } from './components/Live';
-import { stageTopics } from './utils/live';
 import { Connect, PdfEditor, Viewer } from './components/Presentation';
 import { openDeck, uploadDeck, type Deck } from './utils/pdf';
 import { examples, numberOf, pageId, pageConfig, type PageEdits, type StageState } from './utils/pages';
@@ -38,20 +38,29 @@ const SlidesTab = lazy(() => import('./components/SlidesTab').then((m) => ({ def
 import { BuildPackTab } from './components/BuildPackTab';
 import { Notes, Pack, type Note } from './components/Audience';
 const Review = lazy(() => import('./components/Review').then((m) => ({ default: m.Review })));
-import { HostTools } from './components/HostTools';
+const HostTools = lazy(() => import('./components/HostTools').then((m) => ({ default: m.HostTools })));
 import { sessionId, postJson } from './utils/api';
 import { Agenda, Questions, Stage, type Edit } from './components/Session';
 
 const snapshot = rawSnapshot as unknown as DemoSnapshot;
 type View = 'closing' | 'ask' | 'host' | 'pack' | 'editor' | 'notes' | 'review';
 const joinToken = location.hash.match(/^#join=([a-z0-9]{10})$/)?.[1] || '';
-const initialRole = location.hash === '#host' ? 'host' : 'ask';
+const initialRole =
+  location.hash === '#host'
+    ? 'host'
+    : location.hash === '#closing'
+      ? 'closing'
+      : location.hash === '#pack'
+        ? 'pack'
+        : 'ask';
 const localDeck = import.meta.env.DEV ? import.meta.env.VITE_LOCAL_DECK || '' : '';
 
 export default function App() {
   const [health, setHealth] = useState<HealthResponse>();
   const [recovered, recover] = useState<BuildBrief>();
-  const [home, setHome] = useState(!joinToken && !['#host', '#demo'].includes(location.hash));
+  const [home, setHome] = useState(
+    !joinToken && !['#host', '#demo', '#closing', '#pack'].includes(location.hash),
+  );
   const [joining, setJoining] = useState(!!joinToken);
   const [code, setCode] = useState(joinToken);
   const [live, setLive] = useState<{ passcode: string; host: boolean; name?: string }>();
@@ -87,7 +96,9 @@ export default function App() {
   const [opening, setOpening] = useState(false);
   const [qaEditor, setQaEditor] = useState(false);
   const [agenda, setAgendaCard] = useState<RoomView['agendaCard']>();
-  const [ja, setJa] = useState(() => (localStorage.getItem('loopback-qa-language') || navigator.language).startsWith('ja'));
+  const [ja, setJa] = useState(() =>
+    (localStorage.getItem('loopback-qa-language') || navigator.language).startsWith('ja'),
+  );
   const agendaCard = localCard(agenda, ja);
   const [preview, setPreview] = useState(false);
   const [roomStage, setRoomStage] = useState<StageState | null>(null);
@@ -720,10 +731,16 @@ export default function App() {
     }
   }
 
-  const audienceCard = !host && deck
-    ? live ? roomStage?.key === deck.key ? roomStage.card : undefined
-      : preview ? overviewCard(stageTopics(aggregation.clusters, config), config) : undefined
-    : undefined;
+  const audienceCard =
+    !host && deck
+      ? live
+        ? roomStage?.key === deck.key
+          ? roomStage.card
+          : undefined
+        : preview
+          ? overviewCard(stageTopics(aggregation.clusters, config), config)
+          : undefined
+      : undefined;
   const mine = submissions.filter(
     (s) => (live || s.alias === alias.trim()) && s.guard.guard_action !== 'quarantine_host_only',
   );
@@ -741,10 +758,10 @@ export default function App() {
       <Home
         recover={recover}
         health={health}
-        demo={() => {
-          history.replaceState(null, '', location.pathname + '#demo');
+        demo={(target = 'ask') => {
+          history.replaceState(null, '', location.pathname + '#' + (target === 'ask' ? 'demo' : target));
           setHome(false);
-          show('ask');
+          show(target);
         }}
         legacy={() => {
           setJoining(true);
@@ -758,15 +775,7 @@ export default function App() {
       <header className="bar">
         <div className="wrap">
           <a href={location.pathname} className="wordmark">
-            <svg width="37" height="34" viewBox="0 0 39 32" fill="none" aria-hidden="true">
-              <path
-                d="M17 22C9 30 2 25 3 18C4 10 10 5 16 9L24 22C30 29 36 21 36 14C36 6 28 4 23 10L16 21"
-                stroke="currentColor"
-                strokeWidth="5.3"
-                strokeLinecap="round"
-              />
-            </svg>
-            loopback
+            <Brand />
           </a>
           {!live ? (
             <nav className="roles" aria-label="Demo perspective">
@@ -813,23 +822,38 @@ export default function App() {
       </header>
       <main className="wrap body">
         {!host && (
-          <nav className="subnav" aria-label="Audience tools">
-            {(['ask', 'notes', 'pack'] as const).map((v, i) => (
-              <button key={v} disabled={busy} aria-pressed={view === v} onClick={() => show(v)}>
-                {(ja ? ['質問','メモ','Build Pack'] : ['Ask', 'My Notes', 'My Build Pack'])[i]}
-              </button>
-            ))}
-            <select className="language" aria-label="Q&A language / 質問と回答の言語" value={ja ? 'ja' : 'en'} onChange={(e) => {
-              setJa(e.target.value === 'ja');
-              localStorage.setItem('loopback-qa-language', e.target.value);
-            }}>
-              <option value="en">English</option><option value="ja">日本語</option>
-            </select>
-          </nav>
+          <div className="audience-bar">
+            <nav className="subnav" aria-label="Audience tools">
+              {(['ask', 'notes', 'pack'] as const).map((v, i) => (
+                <button key={v} disabled={busy} aria-pressed={view === v} onClick={() => show(v)}>
+                  {(ja ? ['質問', 'メモ', 'Build Pack'] : ['Ask', 'My Notes', 'My Build Pack'])[i]}
+                </button>
+              ))}
+            </nav>
+            <div className="audience-options">
+              <select
+                className="language"
+                aria-label="Q&A language / 質問と回答の言語"
+                value={ja ? 'ja' : 'en'}
+                onChange={(e) => {
+                  setJa(e.target.value === 'ja');
+                  localStorage.setItem('loopback-qa-language', e.target.value);
+                }}
+              >
+                <option value="en">English</option>
+                <option value="ja">日本語</option>
+              </select>
+              {deck && (
+                <PersonalPDF key={deck.key} deck={deck} notes={notes} ja={ja} card={audienceCard} />
+              )}
+            </div>
+          </div>
         )}
         {closed && (
           <div className="feedback">
-            Event closed · Your notes, replies and Build Pack are still available.
+            {!host && ja
+              ? 'イベントは終了しました。メモ、回答、Build Pack は引き続きご覧いただけます。'
+              : 'Event closed · Your notes, replies and Build Pack are still available.'}
           </div>
         )}
         {opening && (
@@ -859,7 +883,7 @@ export default function App() {
               </button>
               <h2>Your saved Build Pack</h2>
               {recovered.keyTakeaways.map((v, i) => (
-                <p key={i} className="qa-copy">{v}</p>
+                <p key={i}>{v}</p>
               ))}
               <BuildPackTab
                 mode="replay"
@@ -932,15 +956,7 @@ export default function App() {
             </form>
           </div>
         )}
-        {!host && deck && (
-          <PersonalPDF
-            key={deck.key}
-            deck={deck}
-            notes={notes}
-            ja={ja} card={audienceCard}
-          />
-        )}
-        {view === 'closing' && (
+        {view === 'closing' && !opening && (
           <Closing
             {...{ config, deck, edits, pending, closed, finish }}
             previous={
@@ -985,7 +1001,7 @@ export default function App() {
                   {config.talks.find((t) => t.id === s.talkId)?.badge} ·{' '}
                   {heldText[s.id] || 'Earlier submission'}
                 </small>
-                <GuardDetail guard={s.guard} />
+                <GuardDetail ja={ja} guard={s.guard} />
               </div>
             ))}
           </div>
@@ -1010,7 +1026,8 @@ export default function App() {
                 })
               }
             />
-            <Questions ja={ja}
+            <Questions
+              ja={ja}
               jump={
                 deck
                   ? (id) => {
@@ -1026,9 +1043,10 @@ export default function App() {
           </div>
         )}
         {view === 'ask' && !opening && (
-          <div className="columns">
+          <div className={'columns' + (audienceCard && !pin ? ' guest-ending' : '')}>
             <div>
-              <CollectTab ja={ja}
+              <CollectTab
+                ja={ja}
                 {...{ config, mode, alias, setTalkId, busy, closed }}
                 onPrivate={(text, type) => {
                   const id = deck ? pageId(deck, activePage) : talkId;
@@ -1054,6 +1072,7 @@ export default function App() {
                 }}
               />
               <Questions
+                ja={ja}
                 jump={deck ? jump : undefined}
                 items={mine}
                 clusters={aggregation.clusters}
@@ -1074,7 +1093,14 @@ export default function App() {
                 {...{ deck, edits, slides, host }}
                 page={activePage}
                 ja={ja}
-                preview={!live ? () => {setPreview(!preview); setPin(0)} : undefined}
+                preview={
+                  !live
+                    ? () => {
+                        setPreview(!preview);
+                        setPin(0);
+                      }
+                    : undefined
+                }
                 card={localCard(audienceCard, ja)}
                 talks={config.talks}
                 go={setPin}
@@ -1084,11 +1110,15 @@ export default function App() {
               <div>
                 {live && agendaCard && (
                   <section className="card">
-                    <small>On stage · {agendaCard.label}</small>
+                    <small>
+                      {ja ? '登壇者の画面' : 'On stage'} · {agendaCard.label}
+                    </small>
                     <h2>{agendaCard.title}</h2>
                     <Countdown deadline={agendaCard.deadline} />
                     {agendaCard.bullets.map((v, i) => (
-                      <p key={i}>{v}</p>
+                      <p key={i} className="qa-copy">
+                        {v}
+                      </p>
                     ))}
                   </section>
                 )}
@@ -1110,7 +1140,7 @@ export default function App() {
                 Host <span>主催者</span> · {live?.name && !deck ? 'Presentation setup' : config.title}
               </div>
               <div className="between host-title">
-                <h1>{live?.name || 'Live room'}</h1>
+                <h1>{live?.name || (live ? 'Live room' : 'Host rehearsal')}</h1>
                 <button className="btn btn-primary" disabled={opening} onClick={() => ending()}>
                   {deck ? 'Slide ' + (deck.count + 1) + ' · Live Q&A' : 'Closing Q&A'}{' '}
                   <ArrowRight size={16} />
@@ -1175,25 +1205,29 @@ export default function App() {
               <Connect
                 key={original + (deck?.key || '')}
                 loading={opening}
-                initial={original || (!live ? deck?.url : '')}
+                initial={deck?.url?.startsWith('https://') ? deck.url : original}
                 live={!!live}
                 active={!!deck}
                 talks={baseConfig.talks}
                 connect={(v, slot, useText) => connect(v, undefined, false, slot, useText)}
               />
-              {!deck && <details className="settings">
-                <summary>Standalone slides & MC audio</summary>
-                <Stage slides={slides} editDeck={() => show('editor')} />
-              </details>}
+              {!deck && (
+                <details className="settings">
+                  <summary>Standalone slides & MC audio</summary>
+                  <Stage slides={slides} editDeck={() => show('editor')} />
+                </details>
+              )}
               {live?.name && <Passes passcode={passcode} />}
-              <HostTools
-                roomName={live?.name}
-                talks={baseConfig.talks}
-                restore={(s) => connect(s.url, s, true)}
-                key={deck?.key || 'room'}
-                {...{ deck, page, passcode }}
-                onUsage={track}
-              />
+              <Suspense fallback={<p>Loading room setup…</p>}>
+                <HostTools
+                  roomName={live?.name}
+                  talks={baseConfig.talks}
+                  restore={(s) => connect(s.url, s, true)}
+                  key={deck?.key || 'room'}
+                  {...{ deck, page, passcode }}
+                  onUsage={track}
+                />
+              </Suspense>
               <div className="between sync">
                 <span>
                   <i />
@@ -1236,10 +1270,10 @@ export default function App() {
                   </p>
                 )}
                 <p>
-                  Voice questions use Gemini transcription. Decisions screens each submission. The
-                  Aggregator drafts answers using available page context, then routing calls run in
-                  parallel across themes. This is the swarm workflow. Audio wrap-ups are optional in the
-                  Q&A editor.
+                  Ask → Voice transcribes a guest clip with Gemini. Decisions screens each submission.
+                  The Aggregator drafts answers using available page context, then routing calls run in
+                  parallel across themes. This is the swarm workflow. For optional MC audio, open the
+                  standalone editor, select the takeaway slide and choose Generate MC Audio.
                 </p>
                 <details>
                   <summary>Model calls · {usage.length}</summary>
@@ -1267,12 +1301,15 @@ export default function App() {
         {view === 'pack' && (
           <>
             <details className="prompt-library" open={mine.length > 0}>
-              <summary>Prompts for every question · {mine.length}</summary>
+              <summary>
+                {ja ? '質問ごとのプロンプト' : 'Prompts for every question'} · {mine.length}
+              </summary>
               {mine.map((s) => (
                 <div key={s.id}>
                   <p>{s.sanitizedInput}</p>
                   <Learn
                     item={s}
+                    ja={ja}
                     config={config}
                     cluster={aggregation.clusters.find((c) => c.sourceSubmissionIds.includes(s.id))}
                   />

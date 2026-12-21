@@ -124,12 +124,12 @@ Agent access errors 403/404 fall back to a direct model. Other failures such as 
 
 ### Connect the slides in the Studio preview
 
-1. Open **Host → Connect a Google Drive PDF**. Paste a Drive file link and choose **Connect**. The file must be downloadable without sign-in, at most 24 MB and 200 pages. The preview remembers the link in this browser. **Open local PDF** stays on this device and works in rehearsal only. The app never changes Drive permissions.
+1. In the demo, open **Host → Add your slides**. Paste a Drive file link and choose **Open for practice**. The file must be downloadable without sign-in, at most 24 MB and 200 pages. The preview remembers the link in this browser. A local PDF opened for practice stays on this device. The app never changes Drive permissions.
 2. For a live event sign in as host, then choose **Share with room** to send the link, current page and captions to joined attendees. Check permission to show the entire file first. An optional server variable `ORIGINAL_DECK_URL` prefills the host field. Sharing remains an explicit host action. New guests follow the current page automatically. Ask from another tab using the guest code and verify the slide label.
 3. PDF.js renders the pages. The server downloads a Drive PDF in memory and reuses a recent copy for up to five minutes. Live room storage keeps the shared link, page number and edits with the event overrides. **Disconnect** stops sharing through the room. It cannot revoke previously viewed links. Never commit the PDF, credentials or link.
-4. When **Use PDF text for AI answers** is enabled, the browser extracts up to 1,200 characters per page. The server masks recognizable sensitive patterns before caching. Relevant excerpts go to Gemini with questions. Scans and diagrams may have no usable text. Authorize **Read slide** or **Read all** explicitly for image analysis. Corrected summaries override extracted text.
-5. For a private source use **Upload PDF & share with room**. An authorized copy is stored for up to 24 hours. Joined guests can download the original PDF or add personal note pages locally.
-6. Test in two tabs with synthetic data. Join as host and guest, present the final page, submit a question and advance once more. Stage-routed topics appear on the extra final overview slide automatically. A ten-slide source should show 11 pages, including the overview. Review and export include the overview by default. Individual Q&A pages are optional. Check **My Build Pack** for a prompt even when a question stays off stage. Publishing the app is a separate hosting step.
+4. When **Use slide text for answers** is enabled, the browser extracts up to 1,200 characters per page. The server masks recognizable sensitive patterns before caching. Relevant excerpts go to Gemini with questions. Scans and diagrams may have no usable text. Authorize **Read slide** or **Read all** explicitly for image analysis. Corrected summaries override extracted text.
+5. For a private source use **Choose a PDF → Share with room**. An authorized copy is stored for up to 24 hours. Joined guests can download the original PDF or add personal note pages locally.
+6. Test in two tabs with synthetic data. Join as host and guest, present the final page, submit a question and advance once more. Stage-routed questions and answers appear on the extra final overview slide automatically. Switch the audience language to **日本語** and check the Japanese answers and overview PDF while the stage stays in English. A ten-slide source should show 11 pages, including the overview. Review and export include the overview by default. Individual Q&A pages are optional. Check **My Build Pack** for a prompt even when a question stays off stage. Publishing the app is a separate hosting step.
 7. Click **Publish** at the upper right. Review the project, tier and URL, then confirm **Publish your app** if ready to make it public. [Google's publishing guide](https://aistudio.google.com/docs/aistudio-deploying) describes Cloud Run hosting and Starter Tier limits. A hosting allowance does not guarantee Gemini quota.
 8. Open the published URL followed by `/api/health`. Expect JSON with `ok: true`. For live, look for `liveConfigured: true`. Test separate guest and host tabs again on that URL. Leave the tabs open. The host queue and stage update automatically.
 
@@ -144,7 +144,37 @@ gcloud meta list-files-for-upload
 gcloud run deploy loopback --source . --region asia-northeast1 --allow-unauthenticated
 ```
 
-Inspect the upload list before deploying. The included `.gcloudignore` excludes local secrets. [Google's Node buildpack](https://docs.cloud.google.com/docs/buildpacks/nodejs) uses the build and start scripts. For live, add the settings above in Cloud Run under **Edit and deploy new revision → Variables & Secrets**, using [Secret Manager references](https://cloud.google.com/run/docs/configuring/services/secrets) for private values. Deploy the revision and check health. For a Vercel deployment, follow [the CLI instructions](README.md#hosting).
+Inspect the upload list before deploying. The included `.gcloudignore` excludes local secrets. Cloud Run source builds use the [Dockerfile](Dockerfile) in this checkout. It runs Node 24 as an unprivileged user. For live, add the settings above in Cloud Run under **Edit and deploy new revision → Variables & Secrets**, using [Secret Manager references](https://cloud.google.com/run/docs/configuring/services/secrets) for private values. Deploy the revision and check health. For a Vercel deployment, follow [the CLI instructions](README.md#hosting).
+
+### Rolling forward and back after publishing
+
+AI Studio [publishes a Cloud Run service](https://aistudio.google.com/docs/aistudio-deploying). The managed Starter Tier restricts IAM changes, extra APIs and service accounts. For CI-driven deployment use a standard billing-enabled project that you control. Locate the existing service, project and region in Cloud Run. Confirm you can deploy revisions there before connecting any automation.
+
+[GitHub Actions](.github/workflows/ci.yml) tests commits without cloud credentials. Publishing a GitHub release alone leaves the live service unchanged. For automatic delivery, configure a separate [Cloud Build trigger](https://docs.cloud.google.com/run/docs/continuous-deployment-with-cloud-build) for approved release tags in your project. Restrict tag creation to maintainers, use a least-privilege deploy identity and have the trigger deploy the exact tested commit with zero traffic. Do not run a second independent publisher from AI Studio against the same service during rollout.
+
+For a manual rehearsal, check out a clean, tested tag first. Replace the sample values with the existing service settings. Record the revision currently serving traffic. These commands can incur costs.
+
+```sh
+PROJECT=your-project
+REGION=asia-northeast1
+SERVICE=loopback
+gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format='yaml(status.traffic)'
+gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --source . --no-traffic --tag candidate
+```
+
+Use the candidate URL to check `/api/health`, static assets, sign-in, session sync, a synthetic guest pack and PDF export. Register the candidate origin for OAuth where needed. Keep Redis, event ID and record formats compatible across revisions. Avoid a random percentage split during a talk. Requests for HTML, lazy-loaded assets and API updates could reach different versions. Switch between events and refresh open tabs.
+
+```sh
+GOOD=previous-serving-revision
+NEXT=verified-candidate-revision
+gcloud run services update-traffic "$SERVICE" --project "$PROJECT" --region "$REGION" --to-revisions "$NEXT=100"
+```
+
+If the smoke checks fail after promotion, use the [Cloud Run rollback procedure](https://docs.cloud.google.com/run/docs/rollouts-rollbacks-traffic-migration). Traffic changes do not undo data writes, queued jobs or email.
+
+```sh
+gcloud run services update-traffic "$SERVICE" --project "$PROJECT" --region "$REGION" --to-revisions "$GOOD=100"
+```
 
 ## 5. Run a small event safely
 
@@ -170,7 +200,11 @@ The parallel work sometimes called a swarm happens in `runAggregationAndDecision
 
 ### Resend and recovery
 
-Use a verified sender. Configure `RESEND_API_KEY` and `LOOPBACK_FROM` on the server. Register the Node URL ending in `/api/receipt` for delivered, bounced and failed events. Set `RESEND_WEBHOOK_SECRET` to enable [signature verification](https://resend.com/docs/webhooks/verify-webhooks-requests). Without receipts, provider acceptance cannot establish delivery.
+A Google sign-in identifies a host. Guest pass IDs provide access to a room. Neither gives Loopback permission to send mail. Use a real mailbox for the attendee challenge. To deliver to attendees, [verify a sending domain](https://resend.com/docs/dashboard/domains/introduction) you control in Resend, including the prescribed DNS records, and set a sender such as `Loopback <packs@updates.example.org>` on that domain.
+
+Configure `RESEND_API_KEY` and `LOOPBACK_FROM` on the server. Register the Node URL ending in `/api/receipt` for delivered, bounced and failed events. Set `RESEND_WEBHOOK_SECRET` to enable [signature verification](https://resend.com/docs/webhooks/verify-webhooks-requests). Without receipts, provider acceptance cannot establish delivery.
+
+Check `/api/health` for `email: true` after restarting the Node service. This only checks that the key and sender exist. Confirm the sender in Resend and verify the webhook separately. An [email.delivered event](https://resend.com/docs/webhooks/event-types) means the recipient server accepted the message. Check the mailbox and spam folder during rehearsal.
 
 Use a consenting test address. **Send verification code** sends a real message. Enter the six digits within ten minutes. Verification lasts 24 hours. Choose **Send this pack now** or opt into email *before* scheduling. A content download needs no address. The delivery record and [provider idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys) are tied to the event, session and pack. Check unconfirmed provider results before retrying. An accepted message cannot be recalled. The current message includes the brief and prompt. Review it before sending.
 

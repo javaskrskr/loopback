@@ -92,7 +92,14 @@ export function Review({
         ...row,
         selected: true,
         placement: 'appendix' as const,
-        answer: (c.hostReply ? 'Speaker · ' : c.aiInstantAnswer ? c.decision.model === 'Local demo' ? 'Sample · ' : 'AI draft · ' : '') + response(c),
+        answer:
+          (c.hostReply
+            ? 'Speaker · '
+            : c.aiInstantAnswer
+              ? c.decision.model === 'Local demo'
+                ? 'Sample · '
+                : 'AI draft · '
+              : '') + response(c),
       };
     });
   });
@@ -115,13 +122,11 @@ export function Review({
         ...timeline.slice(0, source.count),
         overview,
         ...(details
-          ? timeline
-              .slice(source.count)
-              .map((f, i) => ({
-                ...f,
-                label: 'Q' + (i + 1),
-                slide: f.slide ? { ...f.slide, badge: 'Q' + (i + 1) + ' · Slide ' + f.page } : undefined,
-              }))
+          ? timeline.slice(source.count).map((f, i) => ({
+              ...f,
+              label: 'Q' + (i + 1),
+              slide: f.slide ? { ...f.slide, badge: 'Q' + (i + 1) + ' · Slide ' + f.page } : undefined,
+            }))
           : []),
       ];
   const first = !legacy

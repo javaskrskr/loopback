@@ -3,6 +3,7 @@ import { ArrowUp, ChevronDown, Mic, Square, Loader2 } from 'lucide-react';
 import type { EventConfig } from '../types';
 
 interface CollectTabProps {
+  ja: boolean;
   onPrivate: (text: string, kind: 'idea' | 'note') => void;
   closed: boolean;
   onDraft?: () => void;
@@ -18,6 +19,7 @@ interface CollectTabProps {
 }
 
 export function CollectTab({
+  ja,
   onPrivate,
   closed,
   onDraft,
@@ -124,13 +126,27 @@ export function CollectTab({
         Audience <span>参加者</span>
         <span className="compact-title">{config.title}</span>
       </div>
-      <h1>{privateOnly ? 'Save a thought' : 'Ask a question'}</h1>
+      <h1>
+        {ja
+          ? privateOnly
+            ? '自分用に保存'
+            : '質問する'
+          : privateOnly
+            ? 'Save a thought'
+            : 'Ask a question'}
+      </h1>
       <p className="quiet intro">
-        {privateOnly
-          ? 'Only you can see it. The host cannot. Select it in My Build Pack to use it, or share a separate copy in My Notes.'
-          : deckPage
-            ? 'Ask in English or Japanese. Your question stays with this slide.'
-            : 'Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.'}
+        {ja
+          ? privateOnly
+            ? '自分だけが見られるメモです。Build Pack に含めるか、メモからコピーを共有できます。'
+            : mode === 'live'
+              ? '日本語でも英語でも質問できます。登壇者には英語で、ここには日本語で回答が表示されます。'
+              : 'デモでは質問例と回答例を確認できます。新しい質問は翻訳されません。'
+          : privateOnly
+            ? 'Only you can see it. The host cannot. Select it in My Build Pack to use it, or share a separate copy in My Notes.'
+            : deckPage
+              ? 'Ask in English or Japanese. Your question stays with this slide.'
+              : 'Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.'}
       </p>
       <div className="row categories">
         {['question', 'note', 'idea'].map((k, i) => (
@@ -145,18 +161,26 @@ export function CollectTab({
               setPrivate(i !== 0);
             }}
           >
-            {['Question', 'Private note', 'Idea'][i]}
+            {(ja ? ['質問', '非公開メモ', 'アイデア'] : ['Question', 'Private note', 'Idea'])[i]}
           </button>
         ))}
       </div>
       <form className="composer" onSubmit={handleSubmit}>
         {deckPage ? (
           <div className="pdf-topic">
-            Slide {deckPage} · {selected?.title}
+            {ja ? 'スライド' : 'Slide'} {deckPage}
+            {selected?.title !== selected?.badge &&
+              ' · ' + ((ja && selected?.titleJa) || selected?.title)}
           </div>
         ) : (
           <label className="talk-picker">
-            <span>{selected ? selected.badge + ' · ' + selected.speaker : 'Auto-detect talk'}</span>
+            <span>
+              {selected
+                ? selected.badge + ' · ' + selected.speaker
+                : ja
+                  ? 'セッションを自動判定'
+                  : 'Auto-detect talk'}
+            </span>
             <ChevronDown size={15} />
             <select
               aria-label="Choose a talk"
@@ -164,7 +188,7 @@ export function CollectTab({
               value={talkId}
               onChange={(e) => setTalkId(e.target.value)}
             >
-              <option value="">Auto-detect talk</option>
+              <option value="">{ja ? 'セッションを自動判定' : 'Auto-detect talk'}</option>
               {config.talks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.badge} · {t.speaker}
@@ -186,13 +210,19 @@ export function CollectTab({
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
           }}
           placeholder={
-            recording
-              ? 'Listening…'
-              : privateOnly
-                ? 'Write something to remember…'
-                : deckPage
-                  ? 'Ask about ' + selected?.title + '…'
-                  : 'What are you curious about?'
+            ja
+              ? recording
+                ? '録音中…'
+                : privateOnly
+                  ? '覚えておきたいこと…'
+                  : '質問を入力してください…'
+              : recording
+                ? 'Listening…'
+                : privateOnly
+                  ? 'Write something to remember…'
+                  : deckPage
+                    ? 'Ask about ' + selected?.title + '…'
+                    : 'What are you curious about?'
           }
           rows={3}
         />
@@ -204,15 +234,17 @@ export function CollectTab({
                 type="button"
                 className="btn mic"
                 disabled={busy}
-                title="Record up to 30 seconds"
+                title={ja ? '最大30秒録音' : 'Record up to 30 seconds'}
                 onClick={toggleMic}
               >
                 {recording ? (
                   <>
-                    <Square size={15} /> Stop & send
+                    <Square size={15} /> {ja ? '停止して送信' : 'Stop & send'}
                   </>
                 ) : (
-                  <Mic size={19} aria-label="Record audio" />
+                  <>
+                    <Mic size={18} /> {ja ? '録音' : 'Voice'}
+                  </>
                 )}
               </button>
             )}
@@ -222,7 +254,8 @@ export function CollectTab({
                   <Loader2 className="spin" size={17} />
                 ) : (
                   <>
-                    {privateOnly ? 'Save privately' : 'Send'} <ArrowUp size={18} />
+                    {ja ? (privateOnly ? '保存' : '送信') : privateOnly ? 'Save privately' : 'Send'}{' '}
+                    <ArrowUp size={18} />
                   </>
                 )}
               </button>
@@ -232,7 +265,7 @@ export function CollectTab({
       </form>
       {!privateOnly && (
         <details className="settings quick">
-          <summary>Example questions</summary>
+          <summary>{ja ? '質問例' : 'Example questions'}</summary>
           <div className="row">
             {[
               'How would you test this in production?',
@@ -254,11 +287,17 @@ export function CollectTab({
       )}
       {micError && <p role="alert">{micError}</p>}
       <small className="caption">
-        {privateOnly
-          ? 'Private · not shared with the room'
-          : mode === 'live'
-            ? 'Questions may appear on stage. Gemini processes text or up to 30 seconds of audio before masking. Leave out private details.'
-            : 'Demo room · Try sending a question. Only you can see it.'}
+        {ja
+          ? privateOnly
+            ? '非公開・この端末のみ'
+            : mode === 'live'
+              ? '質問は会場で表示される場合があります。テキストまたは最大30秒の音声を Gemini が処理します。個人情報は含めないでください。'
+              : 'デモ用の質問は自分だけに表示されます。'
+          : privateOnly
+            ? 'Private · not shared with the room'
+            : mode === 'live'
+              ? 'Questions may appear on stage. Gemini processes text or up to 30 seconds of audio before masking. Leave out private details.'
+              : 'Demo room · Try sending a question. Only you can see it.'}
       </small>
     </section>
   );

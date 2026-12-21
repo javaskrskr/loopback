@@ -1,13 +1,102 @@
+import { overviewParts } from './live';
 import type { Frame } from './review';
 import { paint, renderPage, type Deck } from './pdf';
 import type { PageEdits } from './pages';
 import { downloadBlob } from './exporters';
+function wrapText(ctx: CanvasRenderingContext2D, text: string, width: number) {
+  const lines: string[] = [];
+  let line = '';
+  const wrap = () => {
+    lines.push(line.trimEnd());
+    line = '';
+  };
+  for (const word of text.match(/[\p{Script=Latin}\d_'’-]+|./gsu) || []) {
+    if (word === '\n') {
+      wrap();
+      continue;
+    }
+    if (line && ctx.measureText(line + word).width > width) wrap();
+    if (!line && !word.trim()) continue;
+    if (ctx.measureText(word).width > width) {
+      for (const ch of word) {
+        if (ctx.measureText(line + ch).width > width) wrap();
+        line += ch;
+      }
+    } else line += word;
+  }
+  return [...lines, line];
+}
+
+function paintOverview(ctx: CanvasRenderingContext2D, slide: NonNullable<Frame['slide']>) {
+  const sky = ctx.createLinearGradient(350, 0, 1500, 900);
+  sky.addColorStop(0, '#0b1428');
+  sky.addColorStop(1, '#182f78');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 1600, 900);
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#a8c8ff';
+  ctx.font = '500 26px sans-serif';
+  ctx.fillText(slide.badge, 64, 46, 1472);
+  ctx.fillStyle = 'white';
+  ctx.font = '600 54px sans-serif';
+  ctx.fillText(slide.title, 64, 89, 1472);
+  const w = slide.bullets.length === 1 ? 1472 : 724;
+  const h = slide.bullets.length > 2 ? 320 : 664;
+  for (const [i, bullet] of slide.bullets.slice(0, 4).entries()) {
+    const x = 64 + (i % 2) * (w + 24);
+    const y = 180 + Math.floor(i / 2) * (h + 24);
+    ctx.fillStyle = '#ffffff14';
+    ctx.strokeStyle = '#ffffff40';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 24);
+    ctx.fill();
+    ctx.stroke();
+    const { meta, question, answer } = overviewParts(bullet);
+    const fields = [
+      { text: meta, color: '#a8c8ff', size: 23 },
+      { text: question, color: '#ffffff', size: 31 },
+      { text: answer, color: '#c5f4e6', size: 27 },
+    ];
+    // Fit each card independently, including Japanese without spaces and manual edits.
+    let scale = 1;
+    while (true) {
+      const blocks = fields
+        .filter((f) => f.text)
+        .map((f) => {
+          const font = (f.size === 31 ? '600 ' : '') + f.size * scale + 'px sans-serif';
+          ctx.font = font;
+          return { ...f, font, lines: wrapText(ctx, f.text, w - 56) };
+        });
+      const height = blocks.reduce((n, b) => n + b.lines.length * b.size * scale * 1.3 + 12, 0);
+      if (height > h - 36 && scale > 0.08) {
+        scale *= 0.95;
+        continue;
+      }
+      let top = y + 25;
+      for (const block of blocks) {
+        ctx.fillStyle = block.color;
+        ctx.font = block.font;
+        for (const line of block.lines) {
+          ctx.fillText(line, x + 28, top);
+          top += block.size * scale * 1.3;
+        }
+        top += 12;
+      }
+      break;
+    }
+  }
+}
+
 export function generatedCanvas(frame: Frame) {
   const canvas = document.createElement('canvas');
   canvas.width = 1600;
   canvas.height = 900;
   const ctx = canvas.getContext('2d')!;
   const s = frame.slide!;
+  if (s.id === 'live-overview') {
+    paintOverview(ctx, s);
+    return canvas;
+  }
   ctx.fillStyle = '#14239b';
   ctx.fillRect(0, 0, 1600, 900);
   ctx.fillStyle = '#d8fe95';
@@ -19,26 +108,8 @@ export function generatedCanvas(frame: Frame) {
     const size = i === 0 ? 66 : 40;
     const font = (i === 0 ? 'bold ' : '') + size + 'px sans-serif';
     ctx.font = font;
-    let line = '';
-    const wrap = () => {
-      lines.push({ text: line.trimEnd(), font, size });
-      line = '';
-    };
-    for (const word of field.match(/[\p{Script=Latin}\d_'’-]+|./gsu) || []) {
-      if (word === '\n') {
-        wrap();
-        continue;
-      }
-      if (line && ctx.measureText(line + word).width > 1420) wrap();
-      if (!line && !word.trim()) continue;
-      if (ctx.measureText(word).width > 1420) {
-        for (const ch of word) {
-          if (ctx.measureText(line + ch).width > 1420) wrap();
-          line += ch;
-        }
-      } else line += word;
-    }
-    lines.push({ text: line, font, size }, { text: '', font, size: 15 });
+    for (const text of wrapText(ctx, field, 1420)) lines.push({ text, font, size });
+    lines.push({ text: '', font, size: 15 });
   }
   const h = lines.reduce((a, l) => a + l.size * 1.4, 0),
     scale = Math.min(1, 680 / h);

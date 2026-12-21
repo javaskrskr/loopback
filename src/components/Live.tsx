@@ -1,23 +1,39 @@
+import { OverviewGrid } from './OverviewGrid';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Download, Maximize, X } from 'lucide-react';
 import type { EventConfig, GuardResult, QuestionCluster, Submission } from '../types';
-import { stageTopics, stageAnswer, followPrompt, closingFrames, overviewCard, localCard, type Topic } from '../utils/live';
+import {
+  stageTopics,
+  stageAnswer,
+  followPrompt,
+  closingFrames,
+  overviewCard,
+  localCard,
+  japanese,
+  type Topic,
+} from '../utils/live';
 import { downloadBlob } from '../utils/exporters';
 import { digest } from '../utils/review';
 import { submissionConfig, type PageEdits, type StageState, numberOf } from '../utils/pages';
 import { renderPage, type Deck } from '../utils/pdf';
 import type { Note } from './Audience';
 
-export function GuardDetail({ guard: g }: { guard: GuardResult }) {
+export function GuardDetail({ guard: g, ja }: { guard: GuardResult; ja?: boolean }) {
   return (
     <details className="guard">
       <summary>
         {g.guard_action === 'allow'
-          ? 'Checked'
+          ? ja
+            ? '確認済み'
+            : 'Checked'
           : g.guard_action === 'mask_and_allow'
-            ? 'Masked'
-            : 'Kept private'}{' '}
-        · Safety report
+            ? ja
+              ? '伏せ字処理済み'
+              : 'Masked'
+            : ja
+              ? '非公開'
+              : 'Kept private'}{' '}
+        · {ja ? '安全性レポート' : 'Safety report'}
       </summary>
       <div>
         {Object.entries({
@@ -42,19 +58,21 @@ export function GuardDetail({ guard: g }: { guard: GuardResult }) {
 }
 export function Learn({
   item,
+  ja = japanese(item),
   cluster,
   config,
 }: {
   item: Submission;
+  ja?: boolean;
   cluster?: QuestionCluster;
   config: EventConfig;
 }) {
-  const [label, set] = useState('Copy prompt');
-  const prompt = followPrompt(item, cluster, config);
+  const [label, set] = useState('');
+  const prompt = followPrompt(item, cluster, config, ja);
   if (!prompt) return null;
   return (
     <details className="learn">
-      <summary>Explore this question</summary>
+      <summary>{ja ? 'この質問を深掘りする' : 'Explore this question'}</summary>
       <p>{prompt}</p>
       <div className="row">
         <button
@@ -62,13 +80,13 @@ export function Learn({
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(prompt);
-              set('Copied');
+              set(ja ? 'コピーしました' : 'Copied');
             } catch {
-              set('Select the text above');
+              set(ja ? '上のテキストを選択してください' : 'Select the text above');
             }
           }}
         >
-          {label}
+          {label || (ja ? 'プロンプトをコピー' : 'Copy prompt')}
         </button>
         <a href="https://gemini.google.com/app" target="_blank" rel="noreferrer">
           Gemini ↗
@@ -77,7 +95,11 @@ export function Learn({
           Antigravity ↗
         </a>
       </div>
-      <small>Paste the prompt in your chosen tool. Nothing is sent automatically.</small>
+      <small>
+        {ja
+          ? '使いたいツールに貼り付けてください。自動送信はされません。'
+          : 'Paste the prompt in your chosen tool. Nothing is sent automatically.'}
+      </small>
     </details>
   );
 }
@@ -92,6 +114,15 @@ export function PersonalPDF({
   ja: boolean;
   card?: StageState['card'];
 }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function dismiss(event: PointerEvent) {
+      const el = menu.current;
+      if (el?.open && !el.contains(event.target as Node)) el.open = false;
+    }
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, []);
   const [last, remember] = useState<StageState['card']>();
   useEffect(() => {
     if (card?.overview) remember(card);
@@ -162,26 +193,51 @@ export function PersonalPDF({
     }
   }
   return (
-    <details className="pdf-download">
+    <details
+      ref={menu}
+      className="pdf-download"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.currentTarget.open = false;
+          e.currentTarget.querySelector('summary')?.focus();
+        }
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+      }}
+    >
       <summary>
-        <Download size={15} /> {ja ? 'スライドをダウンロード' : 'Download slides'}
+        <Download size={16} /> <span>{ja ? 'スライドをダウンロード' : 'Download slides'}</span>
       </summary>
-      {shared && (
-        <button className="btn btn-primary" onClick={() => download(false, true)}>
-          {ja ? 'PDF ＋ 質疑応答' : 'PDF + live overview'}
+      <div className="download-options">
+        {shared && (
+          <button className="btn btn-primary" onClick={() => download(false, true)}>
+            {ja ? 'PDF ＋ 質疑応答' : 'PDF + live overview'}
+          </button>
+        )}
+        <button className="btn" onClick={() => download(false)}>
+          {ja ? '元の PDF' : 'Original PDF'}
         </button>
-      )}
-      <button className="btn" onClick={() => download(false)}>
-        {ja ? '元の PDF' : 'Original PDF'}
-      </button>
-      {mine.length > 0 && (
-        <button className="btn" onClick={() => download(true, !!shared)}>
-          {ja ? 'PDF ＋ メモ' : 'PDF + my notes'} ({mine.length}) {shared ? (ja ? ' ＋ 質疑応答' : ' + overview') : ''}
-        </button>
-      )}
-      {shared && <p>{ja ? 'このタブで最後に表示された質疑応答を含みます。' : 'Includes the latest overview shown in this tab.'}</p>}
-      <p>{ja ? 'メモには元のページ番号が付きます。メモ付きの資料は共有しないでください。' : 'Notes for this deck are appended with their original page numbers. Keep that copy private.'}</p>
-      {msg}
+        {mine.length > 0 && (
+          <button className="btn" onClick={() => download(true, !!shared)}>
+            {ja ? 'PDF ＋ メモ' : 'PDF + my notes'} ({mine.length}){' '}
+            {shared ? (ja ? ' ＋ 質疑応答' : ' + overview') : ''}
+          </button>
+        )}
+        {shared && (
+          <p>
+            {ja
+              ? 'このタブで最後に表示された質疑応答を含みます。'
+              : 'Includes the latest overview shown in this tab.'}
+          </p>
+        )}
+        <p>
+          {ja
+            ? 'メモには元のページ番号が付きます。メモ付きの資料は共有しないでください。'
+            : 'Notes for this deck are appended with their original page numbers. Keep that copy private.'}
+        </p>
+        {msg}
+      </div>
     </details>
   );
 }
@@ -237,7 +293,8 @@ export function Themes({
             <strong>{c.theme}</strong>
             <small>
               Page {page} · {c.canonicalQuestion}
-            </small><small className="answer-line">{stageAnswer(c)}</small>
+            </small>
+            <small className="answer-line">{stageAnswer(c)}</small>
           </div>
           <ArrowRight size={16} />
         </button>
@@ -325,16 +382,28 @@ export function Closing({
         label: 'Audience Q&A',
         title: 'What are you still curious about?',
         bullets: ['Add your questions now. Similar questions are grouped automatically.'],
-        ja: {label:'質疑応答', title:'ほかに聞きたいことはありますか？', bullets:['今のうちに質問を送ってください。似た質問は自動でまとめられます。']},
+        ja: {
+          label: '質疑応答',
+          title: 'ほかに聞きたいことはありますか？',
+          bullets: ['今のうちに質問を送ってください。似た質問は自動でまとめられます。'],
+        },
       }
     : active
       ? {
           label: config.talks[n - 1].badge + ' · ' + active.askedByCount + ' asked',
           title: active.canonicalQuestion,
           bullets: [stageAnswer(active)],
-          ja: {label: (deck ? 'スライド ' + n : active.themeJa || active.theme) + ' · ' + active.askedByCount + '人が質問', title: active.canonicalQuestionJa || active.canonicalQuestion, bullets:[stageAnswer(active, true)]},
+          ja: {
+            label:
+              (deck ? 'スライド ' + n : active.themeJa || active.theme) +
+              ' · ' +
+              active.askedByCount +
+              '人が質問',
+            title: active.canonicalQuestionJa || active.canonicalQuestion,
+            bullets: [stageAnswer(active, true)],
+          },
         }
-      : overviewCard(topics,config,!!deck);
+      : overviewCard(topics, config, !!deck);
   const signature = JSON.stringify([n, source, card]);
   useEffect(() => {
     if (live) send(n, source && current ? undefined : card);
@@ -420,7 +489,7 @@ export function Closing({
               ) : (
                 <>
                   {!topics.length && <p>Questions will appear here as they come in.</p>}
-                  <div className="theme-grid">
+                  <OverviewGrid full={full} content={signature}>
                     {topics.slice(0, 4).map(({ c, page }, i) => (
                       <button key={c.id} onClick={() => choose(i)}>
                         <small>
@@ -430,7 +499,7 @@ export function Closing({
                         <span>{stageAnswer(c)}</span>
                       </button>
                     ))}
-                  </div>
+                  </OverviewGrid>
                   <div className="row extra-time">
                     {[2, 3].map((m) => (
                       <button
