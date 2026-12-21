@@ -1,3 +1,5 @@
+import {Closing,Themes,PersonalPDF,GuardDetail,Learn} from './components/Live'
+import {stageTopics} from './utils/live'
 import { Connect, PdfEditor, Viewer } from './components/Presentation';
 import { openDeck, uploadDeck, type Deck } from './utils/pdf';
 import { examples, numberOf, pageId, pageConfig, type PageEdits, type StageState } from './utils/pages';
@@ -38,7 +40,7 @@ import { sessionId, postJson } from './utils/api';
 import { Agenda, Questions, Stage, type Edit } from './components/Session';
 
 const snapshot = rawSnapshot as unknown as DemoSnapshot;
-type View = 'ask' | 'host' | 'pack' | 'editor' | 'notes' | 'review';
+type View = 'closing'|'ask' | 'host' | 'pack' | 'editor' | 'notes' | 'review';
 const joinToken = location.hash.match(/^#join=([a-z0-9]{10})$/)?.[1] || '';
 const initialRole = location.hash === '#host' ? 'host' : 'ask';
 const localDeck = import.meta.env.DEV ? import.meta.env.VITE_LOCAL_DECK || '' : '';
@@ -50,7 +52,7 @@ export default function App() {
   const [code, setCode] = useState(joinToken);
   const [live, setLive] = useState<{ passcode: string; host: boolean }>();
   const [view, setView] = useState<View>(initialRole);
-  const host = view === 'host' || view === 'editor' || view === 'review';
+  const host = view==='closing'||view === 'host' || view === 'editor' || view === 'review';
   const mode = live ? 'live' : 'replay';
   const baseConfig = live && health ? health.eventConfig : snapshot.eventConfig;
   const passcode = live?.passcode || '';
@@ -94,6 +96,9 @@ export default function App() {
 
   const [pushId, push] = useState<string>();
   const [insertion, insert] = useState<SlideItem>();
+  const [checks,check]=useState<NonNullable<RoomView['checks']>>([])
+  const [held,heldCount]=useState(0)
+  function ending(id?:string){push(id);show('closing')}
   const [closed, close] = useState(false);
   const notesKey = 'loopback-notes-' + mode + '-' + config.eventId + '-' + (live ? sessionId() : alias);
   const [book, storeBook] = useState<Record<string, Note[]>>({});
@@ -144,6 +149,12 @@ export default function App() {
           ),
         )
       : [];
+    for(const s of sample){
+      const id=s.item.talkId
+      const p=Number(id.split('-').at(-1))
+      const answers:Record<number,string>={1:'Start with a short bilingual recording. Compare transcription accuracy, latency and cost on the same clip.',11:'When scores are close, ask for clarification. Compare both routes on examples before choosing a threshold.',10:'List the possible destinations, score the request against each and use a fallback for uncertain cases.',16:'人名の読み方を短い例文で比較し、日本語話者に確認してもらいましょう。'}
+      s.cluster.aiInstantAnswer=answers[p]||'Try two short examples for '+s.cluster.theme.toLowerCase()+'. Compare the results and note where they differ.'
+    }
     const result = source
       ? { clusters: sample.map((s) => s.cluster), emergingThemes: [], usage: [], updatedAt: '' }
       : snapshot.aggregation;
@@ -328,7 +339,7 @@ export default function App() {
     if (!room.host || first) setRoomStage(room.stage);
     setAgendaCard(room.agendaCard);
     setTopics(room.topics || {});
-    setSubmissions(room.submissions);
+    setSubmissions(room.submissions);check(room.checks||[]);heldCount(room.heldCount||0)
     setPending(room.pending);
     close(room.closed);
     setAggregation(result);
@@ -351,7 +362,8 @@ export default function App() {
   // Polling is read-only unless the server reports new approved submissions.
   // A room lease coalesces work when multiple participants notice the same batch.
   useEffect(() => {
-    if (!live || busy || retry) return;
+    if (!live || busy) return;
+    if(retry){const t=setTimeout(()=>setRetry(false),12000);return()=>clearTimeout(t)}
     let cancelled = false;
     let timer: number;
     async function poll(sync: boolean) {
@@ -360,7 +372,7 @@ export default function App() {
         const room = await readRoom(passcode, sync ? { action: 'sync' } : {});
         if (cancelled || request !== version.current) return;
         applyRoom(room);
-        timer = window.setTimeout(() => poll(room.pending), room.pending ? 2400 : 5500);
+        timer = window.setTimeout(() => poll(room.pending), room.pending ? 1800 : live?.host?2400:4300);
       } catch {
         if (cancelled) return;
         setRetry(true);
@@ -443,7 +455,7 @@ export default function App() {
         setSubmissions((prev) => [item, ...prev]);
       setHighlight(item.id);
       if (item.guard.guard_action === 'quarantine_host_only')
-        flash('info', 'Held for review. This won’t appear on stage.');
+        {if(live)check(old=>[item,...old]);flash('info','Kept private. See your safety report below.')}
       else
         flash(
           'info',
@@ -642,7 +654,8 @@ export default function App() {
     ? [...submissions.flatMap((s) => s.usage), ...aggregation.usage, ...usageLog]
     : usageLog;
   const spend = usage.reduce((a, u) => a + u.estimatedUsd, 0);
-  const blocked = submissions.filter((s) => s.guard.guard_action === 'quarantine_host_only').length;
+  const blocked = held+submissions.filter((s) => s.guard.guard_action === 'quarantine_host_only').length;
+  const reports=live?checks:submissions.filter(s=>s.alias===alias&&s.guard.guard_action==='quarantine_host_only')
   return (
     <div className="shell">
       <header className="bar">
@@ -824,6 +837,11 @@ export default function App() {
             </form>
           </div>
         )}
+        {!host&&deck&&<PersonalPDF deck={deck} notes={notes}/>}
+        {view==='closing'&&<Closing {...{config,deck,edits,pending,closed,finish}} initial={pushId} live={!!live} clusters={aggregation.clusters}
+         onExit={()=>{if(deck)updateSource(page);else publish(null);show('host')}}
+         send={(n,card)=>{if(deck)publish({page:n,url:deck.url,count:deck.count,key:deck.key,slot:deck.slot,edits,card});else publish(null,card)}}/>}
+        {!host&&view!=='pack'&&reports.length>0&&<div className="reports"><strong>Only visible to you · Excluded from Q&A and packs</strong>{reports.map(s=><GuardDetail key={s.id} guard={s.guard}/>)}</div>}
         {view === 'notes' && (
           <div className="notebook-wrap">
             <Notes
@@ -941,33 +959,21 @@ export default function App() {
                 Host <span>主催者</span> · {config.title}
               </div>
               <div className="between host-title">
-                <h1>Room questions</h1>
-                <button
-                  className="btn btn-primary"
-                  disabled={opening || busy}
-                  onClick={() => openReview()}
-                >
-                  Finish presentation <ArrowRight size={16} />
-                </button>
+                <h1>Live room</h1>
+                <button className="btn btn-primary" disabled={opening} onClick={()=>ending()}>Closing Q&A <ArrowRight size={16}/></button>
               </div>
-              <p className="quiet intro">
-                {pending
-                  ? 'Grouping new questions…'
-                  : deck && !live
-                    ? 'Sample questions follow the deck. Select a slide number to present it.'
-                    : paused
-                      ? 'Stage updates paused to protect your slide edits.'
-                      : 'Similar questions are grouped automatically. Change a destination or reply when needed.'}
-              </p>
+              <p className="quiet intro">Keep presenting. Loopback groups questions and prepares answers for the end of your talk.</p>
+              <Themes topics={stageTopics(aggregation.clusters,config)} pending={pending} onShow={ending}/>
+              <details className="settings"><summary>Question inbox & routing</summary>
               <TriageTab
-                push={openReview}
+                push={ending}
                 jump={deck ? jump : undefined}
                 current={deck ? pageId(deck, page) : undefined}
                 key={deck?.key || 'base'}
                 {...{ config, mode, submissions, aggregation, hostSteer, busy, edit }}
                 onHostSteerChange={setHostSteer}
                 onReaggregate={handleReaggregate}
-              />
+              /></details>
             </div>
             <div className="sticky">
               {deck ? (
@@ -985,7 +991,7 @@ export default function App() {
                         card,
                       });
                   }}
-                  auto={!paused}
+                  end={()=>ending()} signals={submissions} auto={!paused}
                   talks={config.talks}
                   go={updateSource}
                   edit={() => {
@@ -1090,7 +1096,7 @@ export default function App() {
           <p className="feedback">Google stores managed agent requests for build packs.</p>
         )}
         {view === 'pack' && (
-          <Pack
+          <><details className="prompt-library" open={mine.length>0}><summary>Prompts for every question · {mine.length}</summary>{mine.map(s=><div key={s.id}><p>{s.sanitizedInput}</p><Learn item={s} config={config} cluster={aggregation.clusters.find(c=>c.sourceSubmissionIds.includes(s.id))}/></div>)}</details><Pack
             {...{ config, passcode, alias, mine, briefs, setBriefs, busy, closed, notes }}
             key={mode + config.eventId}
             onBusy={setBusy}
@@ -1102,7 +1108,7 @@ export default function App() {
             onAliasChange={setAlias}
             clusters={aggregation.clusters}
             onGenerateStarterDemo={handleGenerateStarterDemo}
-          />
+          /></>
         )}
         {view === 'review' && (
           <Suspense fallback={<p>Opening review…</p>}>

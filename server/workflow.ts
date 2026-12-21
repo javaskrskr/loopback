@@ -1,3 +1,4 @@
+import {scope} from './room.ts'
 import { cleanText } from '../src/utils/privacy.ts';
 import { randomUUID } from 'node:crypto';
 import { getRecord, writeRecord, readRoom, approved, roomMode, syncRoom, pending } from './room.ts';
@@ -50,7 +51,7 @@ async function enqueue(job: Job) {
           httpMethod: 'POST',
           oidcToken: { serviceAccountEmail: process.env.LOOPBACK_INVOKER, audience: url },
           headers: { 'Content-Type': 'application/json' },
-          body: Buffer.from(JSON.stringify({ id })),
+          body: Buffer.from(JSON.stringify({ id,space:scope() })),
         },
       },
     });

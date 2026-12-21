@@ -1,3 +1,4 @@
+import {GuardDetail,Learn} from './Live'
 import { useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Maximize, MessageCircle, X } from 'lucide-react';
 import type { EventConfig, QuestionCluster, RouteLane, SlideItem, Submission } from '../types';
@@ -112,7 +113,7 @@ export function Questions({
       {!items.length && <p className="quiet">You’ll see replies here as they come in.</p>}
       {items.map((s) => {
         const c = clusters.find((c) => c.sourceSubmissionIds.includes(s.id));
-        const answer = c?.hostReply || (c?.decision.route === 'ai_instant_answer' && c.aiInstantAnswer);
+        const answer = c?.hostReply || c?.aiInstantAnswer;
         return (
           <article key={s.id} className={highlight === s.id ? 'recent' : ''}>
             <div className="between">
@@ -134,17 +135,7 @@ export function Questions({
               )}
             </div>
             <p>{s.sanitizedInput}</p>
-            <details>
-              <summary>
-                {s.guard.guard_action === 'allow' ? 'Checked' : 'Masked'} · {s.kind}
-              </summary>
-              <small>
-                {s.guard.model} · {s.guard.latencyMs} ms · PII{' '}
-                {Math.round(s.guard.has_pii_or_sensitive * 100)}% · Harassment{' '}
-                {Math.round(s.guard.is_hate_or_harassment * 100)}% · Injection{' '}
-                {Math.round(s.guard.is_prompt_injection * 100)}%
-              </small>
-            </details>
+            <GuardDetail guard={s.guard}/><Learn item={s} cluster={c} config={config}/>
             {answer && (
               <details open={highlight === s.id}>
                 <summary>

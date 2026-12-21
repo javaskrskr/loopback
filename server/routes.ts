@@ -1,3 +1,5 @@
+import {enter,issue,lookup,googleReady,slug} from './access.ts'
+import {inRoom} from './room.ts'
 import { sharedFile, rememberStage, sources } from './files.ts';
 import { cleanText } from '../src/utils/privacy.ts';
 import { packAction } from './packs.ts';
@@ -51,12 +53,12 @@ export function handler(route: string) {
       const managed = process.env.LOOPBACK_MANAGED === 'true';
       const privateHostCode = hostCode && (local || hostCode !== config.passcode);
       const liveConfigured = Boolean(
-        hasApiKey() && privateHostCode && hostCode !== guestCode && roomMode() !== 'unconfigured',
+        hasApiKey() && ((privateHostCode&&hostCode!==guestCode)||googleReady()) && roomMode() !== 'unconfigured',
       );
       if (route === 'health') {
         return ok({
           ok: true,
-          liveConfigured,
+          liveConfigured, googleClientId:googleReady()?process.env.GOOGLE_CLIENT_ID:undefined,
           email: emailReady(),
           tasks: tasksReady(),
           managed,
@@ -87,27 +89,33 @@ export function handler(route: string) {
           return fail(403, 'Worker access required.');
         if (typeof req.body.id !== 'string' || !/^[a-f0-9-]{36}$/.test(req.body.id))
           return fail(400, 'Invalid job.');
-        await executeJob(req.body.id);
+        if(req.body.space&&!/^[a-f0-9]{24}$/.test(req.body.space))return fail(400,'Invalid space.')
+ await inRoom(req.body.space||'',()=>executeJob(req.body.id));
         return ok({ ok: true });
       }
       if (!liveConfigured)
         return fail(503, 'Live mode needs a server key, a private host code and a configured room.');
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+      const admin=privateHostCode&&hostCode!==guestCode?hostCode:''
+ if(route==='room'&&['open-room','join-room'].includes(body.action))return ok(await enter(body,admin))
       if (route === 'build-pack' && body.action === 'recover') {
         if (
           typeof body.recovery !== 'string' ||
           !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(body.recovery)
         )
           return fail(400, 'Check your private code.');
-        const result = await packAction(body.recovery, { action: 'read' });
+        const result = await inRoom(body.roomName?slug(String(body.roomName)):'',()=>packAction(body.recovery,{action:'read'}));
         if (!('brief' in result && result.brief) && !('scheduled' in result && result.scheduled))
           return fail(404, 'No saved pack. Check the code and retention period.');
         return ok(result);
       }
-      const host = body.passcode === hostCode;
+      const account=typeof body.passcode==='string'?await lookup(body.passcode):null
+      const host=account?account.host:!!admin&&body.passcode===admin
+      if(account){body.session=account.owner;body.alias=account.alias}
+      return await inRoom(account?slug(account.name):'',async()=>{
       if (
-        !host &&
-        (!guestCode || body.passcode !== guestCode) &&
+        !account&&!host &&
+        (!admin||!guestCode || body.passcode !== guestCode) &&
         !(
           typeof body.passcode === 'string' &&
           body.passcode.length === 10 &&
@@ -136,6 +144,10 @@ export function handler(route: string) {
         case 'deck':
           return ok(await sharedFile(body, host));
         case 'room': {
+          if(body.action==='passes'){
+            if(!account?.host)return fail(403,'Named room host required.')
+            return ok(await issue(body.count))
+          }
           if (body.action === 'sources') {
             if (!host) return fail(403, 'Host access required.');
             return ok({ sources: await sources() });
@@ -230,7 +242,7 @@ export function handler(route: string) {
             stage ? getRecord<Record<string, { title: string }>>('pages:' + stage.key) : null,
           ]);
           return ok({
-            host,
+            host,roomName:account?.name,alias:account?.alias,
             stage,
             agendaCard: stage ? undefined : JSON.parse(current.overrides['stage:agenda'] || 'null'),
             topics: Object.fromEntries(Object.entries(pages || {}).map(([key, v]) => [key, v.title])),
@@ -327,7 +339,7 @@ export function handler(route: string) {
           return ok(await runMcWrapupTts({ script: body.script, voice: body.voice }));
         default:
           return fail(404, 'Unknown API route.');
-      }
+      }})
     } catch (err: any) {
       if (err instanceof InputError) return fail(err.status, err.message);
       const status = Number(err?.status);

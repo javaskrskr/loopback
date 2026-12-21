@@ -10,7 +10,7 @@ import type {
 } from '../types';
 
 export interface HealthResponse {
-  liveConfigured: boolean;
+  googleClientId?:string;liveConfigured: boolean;
   email: boolean;
   tasks: boolean;
   eventConfig: EventConfig;
@@ -48,10 +48,12 @@ export async function postJson<T>(url: string, body: Record<string, unknown>): P
 }
 
 export type RoomView = AggregationResult & {
-  host: boolean;
+  alias?:string;roomName?:string;host: boolean;
   submissions: Submission[];
   topics?: Record<string, string>;
   agendaCard?: import('./pages').StageState['card'];
+  checks?:Pick<Submission,'id'|'guard'|'talkId'>[]
+  heldCount?:number
   pending: boolean;
   closed: boolean;
   hostSteer?: string;

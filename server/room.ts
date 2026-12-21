@@ -15,9 +15,16 @@ const empty = (): Publication => ({
   sources: [],
   steer: '',
 });
-const local: Room = { entries: [], publication: empty(), overrides: {} };
-let expires = 0;
-let active = '';
+import { AsyncLocalStorage } from 'node:async_hooks'
+const context=new AsyncLocalStorage<string>()
+export const scope=()=>context.getStore()||''
+export function inRoom<T>(name:string,run:()=>T){return context.run(name,run)}
+const memoryRooms=new Map<string,{room:Room;expires:number;active:string}>()
+function memory(){
+ let saved=memoryRooms.get(scope())
+ if(!saved){saved={room:{entries:[],publication:empty(),overrides:{}},expires:0,active:''};memoryRooms.set(scope(),saved)}
+ return saved
+}
 const ttl = 86400;
 const limit = 200;
 
@@ -44,12 +51,12 @@ async function transaction(commands: (string | number)[][]) {
 }
 
 function key(suffix: string) {
-  return 'loopback:' + loadEventConfig().eventId + ':' + suffix;
+  return 'loopback:' + loadEventConfig().eventId + ':' + (scope()?'space:'+scope()+':':'') + suffix;
 }
 
 export async function readRoom(): Promise<Room> {
   if (roomMode() === 'memory') {
-    if (Date.now() >= expires) {
+    const local=memory().room; if (Date.now() >= memory().expires) {
       Object.assign(local, { entries: [], publication: empty(), overrides: {} });
     }
     return local;
@@ -72,7 +79,7 @@ export async function addSubmission(entry: Entry) {
   if (roomMode() === 'memory') {
     const room = await readRoom();
     room.entries = [entry, ...room.entries].slice(0, limit);
-    expires = Date.now() + ttl * 1000;
+    memory().expires = Date.now() + ttl * 1000;
     return;
   }
   const inbox = key('inbox');
@@ -98,8 +105,8 @@ export async function saveOverride(
   if (field === 'reply') value = cleanText(value);
   const edits = ids.map((id) => [field + ':' + id, value]);
   if (roomMode() === 'memory') {
-    expires = Date.now() + ttl * 1000;
-    Object.assign(local.overrides, Object.fromEntries(edits));
+    memory().expires = Date.now() + ttl * 1000;
+    Object.assign(memory().room.overrides, Object.fromEntries(edits));
   } else {
     await transaction([
       ['HSET', key('edits'), ...edits.flat()],
@@ -152,8 +159,8 @@ export async function syncRoom(
   const lease = randomUUID();
   if (redis) {
     if (!(await transaction([['SET', key('processing'), lease, 'NX', 'EX', 175]]))[0]) return false;
-  } else if (active) return false;
-  else active = lease;
+  } else if (memory().active) return false;
+  else memory().active = lease;
   try {
     const room = await readRoom();
     const submissions = approved(room);
@@ -214,7 +221,7 @@ export async function syncRoom(
           ttl,
         ],
       ]);
-    } else local.publication = publication;
+    } else memory().room.publication = publication;
     return true;
   } finally {
     if (redis)
@@ -227,7 +234,7 @@ export async function syncRoom(
           lease,
         ],
       ]);
-    else active = '';
+    else memory().active = '';
   }
 }
 

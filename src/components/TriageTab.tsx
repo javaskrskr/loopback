@@ -57,20 +57,8 @@ function Topic({
       </div>
       {item.hostReply && <blockquote>{item.hostReply}</blockquote>}
       <div className="row">
-        <button
-          className="link"
-          onClick={() => setReply(reply === undefined ? item.hostReply || '' : undefined)}
-        >
-          <MessageCircle size={14} />
-          {item.hostReply ? 'Edit reply' : 'Reply'}
-        </button>
-        {config.talks.some((t) => t.id === item.talkId) ? (
-          <button className="link" onClick={() => push(item.sourceSubmissionIds[0])}>
-            Push to Slides
-          </button>
-        ) : (
-          <small>Switch presentation to add this question.</small>
-        )}
+        {item.decision.route==='stage_qa'&&config.talks.some(t=>t.id===item.talkId)&&<button className="link" onClick={()=>push(item.sourceSubmissionIds[0])}>Discuss live →</button>}
+        <button className="link" onClick={()=>setReply(reply===undefined?item.hostReply||'':undefined)}>Written follow-up</button>
         {item.aiInstantAnswer && (
           <details>
             <summary>
@@ -160,7 +148,7 @@ export function TriageTab({
       </details>
       <div className="between">
         <div className="row filters">
-          {['All', ...(current ? ['This slide'] : []), 'On stage', 'Answered', 'Held'].map((f) => (
+          {['All', ...(current ? ['This slide'] : []), 'On stage', 'Answered'].map((f) => (
             <button aria-pressed={filter === f} key={f} onClick={() => setFilter(f)}>
               {f === 'Held' && <Shield size={13} />}
               {f}
@@ -169,19 +157,7 @@ export function TriageTab({
           ))}
         </div>
       </div>
-      {filter === 'Held' ? (
-        <>
-          <p className="quiet">Only the host can see these. They stay off the stage.</p>
-          {blocked.map((s) => (
-            <article key={s.id}>
-              <small>{s.guard.reasons.join(' · ')}</small>
-              <p>{s.sanitizedInput.replace('[QUARANTINED — HOST ONLY] ', '')}</p>
-            </article>
-          ))}
-          {!blocked.length && <p>No questions held.</p>}
-        </>
-      ) : (
-        <>
+      <>
           {items
             .sort((a, b) => Number(b.talkId === current) - Number(a.talkId === current))
             .map((item) => (
@@ -189,7 +165,6 @@ export function TriageTab({
             ))}
           {!items.length && <p className="quiet">No questions here yet.</p>}
         </>
-      )}
       <details className="settings">
         <summary>
           <SlidersHorizontal size={15} /> Host Steer · Grouping preferences

@@ -95,7 +95,7 @@ export function BuildPackTab({
           {error && <p role="alert">{error}</p>}
           <div className="card">
             <div className="between">
-              <h3>Starter demo</h3>
+              <div><h3>Try a small working example</h3><p>A starter demo is a tiny project you can download and run yourself. The README explains each step. No deployment is required.</p></div>
               {live && (
                 <button disabled={busy} className="btn" onClick={() => onGenerateStarterDemo(b)}>
                   {busy && <Loader2 className="spin" size={16} />}

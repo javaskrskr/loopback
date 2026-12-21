@@ -129,7 +129,7 @@ export function CollectTab({
       <h1>{privateOnly ? 'Save a thought' : 'Ask a question'}</h1>
       <p className="quiet intro">
         {privateOnly
-          ? 'Only you can see this on this device. You can opt in to using it later.'
+          ? 'Only you can see it. The host cannot. Select it in My Build Pack to use it, or share a separate copy in My Notes.'
           : deckPage
             ? 'Ask in English or Japanese. Your question stays with this slide.'
             : 'Ask in English or Japanese. We’ll group similar questions and bring them to the right speaker.'}
@@ -199,18 +199,7 @@ export function CollectTab({
           rows={3}
         />
         <div className="between">
-          <label className="alias">
-            <span>@</span>
-            <input
-              aria-label="Anonymous alias"
-              disabled={busy || recording}
-              maxLength={32}
-              value={alias}
-              onChange={(e) => onAliasChange(e.target.value)}
-              required
-              placeholder="Your alias"
-            />
-          </label>
+          <small className="alias">@{alias}</small>
           <div className="row">
             {mode === 'live' && !privateOnly && (
               <button
@@ -245,7 +234,7 @@ export function CollectTab({
       </form>
       {!privateOnly && (
         <details className="settings quick">
-          <summary>Quick samples & alias</summary>
+          <summary>Example questions</summary>
           <div className="row">
             {[
               'How would you test this in production?',
@@ -260,13 +249,6 @@ export function CollectTab({
                 }}
               >
                 {s}
-              </button>
-            ))}
-          </div>
-          <div className="row">
-            {config.demoAliases.slice(0, 5).map((a) => (
-              <button key={a} onClick={() => onAliasChange(a)}>
-                @{a}
               </button>
             ))}
           </div>

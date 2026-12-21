@@ -1,3 +1,4 @@
+import { Signal } from './Live'
 import { useState, useRef, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Maximize, Pencil, Undo2, Download, X } from 'lucide-react';
 import { renderPage, paint, exportPdf, type Deck } from '../utils/pdf';
@@ -57,7 +58,7 @@ function Art({
     </div>
   );
 }
-function Pager({ deck, page, go, talks }: Display) {
+function Pager({ deck, page, go, talks,canEnd }: Display & {canEnd?:boolean}) {
   return (
     <div className="pdf-pager">
       <button aria-label="Previous slide" disabled={page === 1} onClick={() => go(page - 1)}>
@@ -71,7 +72,7 @@ function Pager({ deck, page, go, talks }: Display) {
           </option>
         ))}
       </select>
-      <button aria-label="Next slide" disabled={page === deck.count} onClick={() => go(page + 1)}>
+      <button aria-label="Next slide" disabled={page === deck.count&&!canEnd} onClick={() => go(page + 1)}>
         <ChevronRight size={18} />
       </button>
     </div>
@@ -163,6 +164,8 @@ export function Connect({
 }
 export function Viewer(
   props: Display & {
+    end?:()=>void;
+    signals?:import('../types').Submission[]
     auto?: boolean;
     presentCard?: (card?: import('../utils/pages').StageState['card']) => void;
     card?: import('../utils/pages').StageState['card'];
@@ -174,36 +177,21 @@ export function Viewer(
 ) {
   const { host, deck, page, go, edit, follow } = props;
   const [full, setFull] = useState(false);
-  const [show, setShow] = useState(false);
-  const qa = props.slides.find((s) => s.type === 'qa' && !s.hidden && s.talkId === pageId(deck, page));
-  function toggle(next: boolean) {
-    setShow(next);
-    props.presentCard?.(
-      next && qa ? { title: qa.title, label: qa.badge, bullets: qa.bullets } : undefined,
-    );
-  }
-  function advance(n: number) {
-    if (full && host && props.auto && qa && !show && n === page + 1) {
-      toggle(true);
-      return;
-    }
-    go(n);
-  }
+  function advance(n:number){if(n>deck.count&&host){props.end?.();return}go(n)}
   useEffect(() => {
     if (!full) return;
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape') setFull(false);
       if (e.target instanceof HTMLSelectElement) return;
-      if (e.key === 'ArrowRight' && (page < deck.count || (qa && !show))) advance(page + 1);
+      if (e.key === 'ArrowRight' && (page < deck.count || host)) advance(page + 1);
       if (e.key === 'ArrowLeft') {
-        if (show) toggle(false);
-        else if (page > 1) go(page - 1);
+        if (page > 1) go(page - 1);
       }
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [full, page, go, deck, qa, show, props.auto]);
-  useEffect(() => setShow(false), [page]);
+  }, [full, page, go, deck,props.end]);
+
   return (
     <section className="projection pdf-view">
       <div className="between">
@@ -229,27 +217,14 @@ export function Viewer(
               <p key={i}>{b}</p>
             ))}
           </div>
-        ) : host && show && qa ? (
-          <div className="screen">
-            <small>{qa.badge}</small>
-            <h3>{qa.title}</h3>
-            {qa.bullets.map((q, i) => (
-              <p key={i}>{q}</p>
-            ))}
-          </div>
         ) : (
           <Art {...props} key={deck.key + page} />
         )}
-        <Pager {...props} go={advance} />
+        {host&&<Signal items={props.signals||[]} talkId={pageId(deck,page)}/>}
+        <Pager {...props} go={advance} canEnd={host}/>
         <div className="between player">
           {host ? (
-            <button disabled={!qa} onClick={() => toggle(!show)}>
-              {show && qa
-                ? 'Back to slide'
-                : qa
-                  ? 'Q&A · ' + qa.bullets.length
-                  : 'No stage questions yet'}
-            </button>
+            <button onClick={props.end}>Closing Q&A →</button>
           ) : (
             <span>Questions go to slide {page}</span>
           )}
