@@ -1,0 +1,51 @@
+// Check the configured storage without model calls or touching a real event.
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { loadEventConfig } from '../server/utils.ts';
+import { addSubmission, readRoom, published, syncRoom, roomMode } from '../server/room.ts';
+import { handler } from '../server/routes.ts';
+const config = loadEventConfig();
+config.eventId = 'test-' + randomUUID();
+const alias = randomUUID();
+const snap = JSON.parse(readFileSync('src/data/demo-snapshot.json', 'utf8'));
+const question = snap.submissions[0];
+const cluster = snap.aggregation.clusters.find((c) => c.sourceSubmissionIds.includes(question.id));
+const host = { session: randomUUID(), passcode: process.env.HOST_PASSCODE };
+const guest = { session: alias, passcode: process.env.EVENT_PASSCODE };
+async function call(body) {
+  let status, data;
+  await handler('room')(
+    { method: 'POST', body },
+    {
+      status(n) {
+        status = n;
+        return this;
+      },
+      json(value) {
+        data = value;
+      },
+    },
+  );
+  assert.equal(status, 200, 'Room request failed. Check private codes and storage.');
+  return data;
+}
+try {
+  assert.equal((await call(host)).host, true);
+  assert.equal((await call(guest)).host, false);
+  await addSubmission({ owner: alias, submission: question });
+  assert.equal((await call(host)).pending, true);
+  await syncRoom(async () => ({ ...snap.aggregation, clusters: [cluster] }));
+  assert.equal((await call(guest)).pending, false);
+  assert.equal((await call(guest)).clusters.length, 1);
+  await call({ ...host, action: 'override', field: 'reply', value: 'Test reply', ids: [question.id] });
+  assert.equal(published(await readRoom())[0].hostReply, 'Test reply');
+  assert.equal((await call({ ...guest, session: randomUUID() })).clusters.length, 0);
+  console.log(
+    'Host and guest access, automatic sync, overrides and session isolation passed.',
+    roomMode(),
+  );
+} catch (err) {
+  console.error('Room check failed', err.code || err.cause?.code || err.name);
+  process.exitCode = 1;
+}

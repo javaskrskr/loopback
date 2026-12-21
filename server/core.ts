@@ -186,13 +186,13 @@ export async function runCollector(input: {
 Talks available:
 ${talkContext}
 
-Selected talk hint: ${input.talkId}
+Selected talk: ${input.talkId || 'Automatic. Infer the most relevant talk from the submission.'}
 Task:
 1. If audio is provided, transcribe accurately (preserving English/Japanese code-switching). Otherwise clean up whitespace of the text without censoring or altering meaning (the Safety Guard runs next).
 2. Classify lang ("en", "ja", or "mixed").
 3. Classify kind ("question", "note", or "idea").
 4. Extract 1-3 short lowercase topicTags.
-5. Keep talkId as the selected talkId unless the input unambiguously targets another talk id from the list.`;
+5. If a talk was selected, respect it. Otherwise infer the closest talk from its title and tags.`;
 
   const interactionInput = isAudio
     ? [
@@ -233,7 +233,7 @@ Task:
   });
 
   const validTalkIds = new Set(cfg.talks.map((t) => t.id));
-  const talkId = validTalkIds.has(parsed.talkId) ? parsed.talkId : input.talkId;
+  const talkId = validTalkIds.has(input.talkId) ? input.talkId : validTalkIds.has(parsed.talkId) ? parsed.talkId : cfg.talks[0].id;
   const textOut = isAudio ? String(parsed.rawInput || '').trim() : (input.rawInput || '').trim();
 
   return {

@@ -4,7 +4,7 @@ export function buildSlidesFromClusters(
   clusters: QuestionCluster[],
   emergingThemes: AggregationResult['emergingThemes'],
   cfg: EventConfig,
-  hasAudioWrapup = false
+  hasAudioWrapup = false,
 ): SlideItem[] {
   const slides: SlideItem[] = [
     {
@@ -20,7 +20,8 @@ export function buildSlidesFromClusters(
         'Anonymous JP/EN Q&A · 質問をお寄せください',
         `${clusters.length} clustered signals routed via Decisions API`,
       ],
-      speakerNotes: 'Welcome everyone! Tonight every question passes a 1-pass safety guard before hitting these live slides.',
+      speakerNotes:
+        'Welcome everyone! Tonight every question passes a 1-pass safety guard before hitting these live slides.',
     },
   ];
 
@@ -43,12 +44,12 @@ export function buildSlidesFromClusters(
       subtitle: `Speaker: ${talk.speaker}`,
       bullets: chosen.map((c) => {
         const hostPart = c.hostReply ? ` → Host: ${c.hostReply}` : '';
-        return `[×${c.askedByCount}] ${c.canonicalQuestion} / ${c.canonicalQuestionJa}${hostPart}`;
+        return `[×${c.askedByCount}] ${[c.canonicalQuestion, c.canonicalQuestionJa].filter(Boolean).join(' / ')}${hostPart}`;
       }),
       speakerNotes: chosen
         .map(
           (c) =>
-            `• ${c.theme} (crowd_value ${c.decision.crowd_value}/2, build_potential ${c.decision.build_potential}/2): ${c.aiInstantAnswer || ''}`
+            `• ${c.theme} (crowd_value ${c.decision.crowd_value}/2, build_potential ${c.decision.build_potential}/2): ${c.aiInstantAnswer || ''}`,
         )
         .join('\n'),
       sourceClusterIds: chosen.map((c) => c.id),
@@ -57,7 +58,7 @@ export function buildSlidesFromClusters(
 
   // AI Instant Answers slide
   const instant = clusters.filter(
-    (c) => c.decision.route === 'ai_instant_answer' || c.decision.route === 'speaker_followup'
+    (c) => c.decision.route === 'ai_instant_answer' || c.decision.route === 'speaker_followup',
   );
   if (instant.length > 0) {
     slides.push({
@@ -68,8 +69,7 @@ export function buildSlidesFromClusters(
       titleJa: '即答カード＆登壇者フォローアップ',
       subtitle: 'Answered off-stage so we save live mic time for big trade-offs.',
       bullets: instant.map(
-        (c) =>
-          `${c.canonicalQuestion} → ${c.hostReply || c.aiInstantAnswer || c.summary}`
+        (c) => `${c.canonicalQuestion} → ${c.hostReply || c.aiInstantAnswer || c.summary}`,
       ),
       speakerNotes: 'Share these links and follow-ups in the event Discord / chat after the session.',
       sourceClusterIds: instant.map((c) => c.id),
@@ -102,7 +102,9 @@ export function buildSlidesFromClusters(
     subtitleJa: cfg.konshinkaiPromptJa,
     bullets:
       konshinkai.length > 0
-        ? konshinkai.map((c) => [c.canonicalQuestion, c.canonicalQuestionJa, c.hostReply].filter(Boolean).join(" / "))
+        ? konshinkai.map((c) =>
+            [c.canonicalQuestion, c.canonicalQuestionJa, c.hostReply].filter(Boolean).join(' / '),
+          )
         : [
             'What is one agent workflow you want to ship before Monday?',
             'Where do you put your safety / PII guardrails today?',
@@ -121,9 +123,10 @@ export function buildSlidesFromClusters(
     titleJa: '今夜の学びを週末デモにしよう',
     subtitle: 'Opt in on the Build Pack tab to generate your personalized starter brief.',
     bullets: [
-      '1. Run a 1-pass Decisions guard BEFORE generation to block injection & PII.',
-      '2. Route questions into Stage Q&A, Instant Answers, and Konshinkai lanes.',
-      '3. Keep API keys in a server-side proxy (/api/*), never inside the browser.',
+      ...clusters.slice(0, 3).map((c) => c.hostReply || c.aiInstantAnswer || c.summary),
+      ...(!clusters.length
+        ? ['Ask a question in English or Japanese.', '日本語でも英語でも質問できます。']
+        : []),
     ],
     speakerNotes: 'Play the optional bilingual MC wrap-up audio clip here to close the room.',
     hasAudioWrapup,
@@ -131,4 +134,3 @@ export function buildSlidesFromClusters(
 
   return slides;
 }
-

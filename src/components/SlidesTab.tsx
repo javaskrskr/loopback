@@ -19,11 +19,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import type { EventConfig, SlideItem, SlideType } from '../types';
-import {
-  downloadBlob,
-  exportSlidesMarkdown,
-  exportSlidesStandaloneHtml,
-} from '../utils/exporters';
+import { downloadBlob, exportSlidesMarkdown, exportSlidesStandaloneHtml } from '../utils/exporters';
 
 interface SlidesTabProps {
   config: EventConfig;
@@ -73,7 +69,8 @@ export function SlidesTab({
   function dictate() {
     const speech = new Speech();
     speech.lang = navigator.language;
-    speech.onresult = (e: any) => setAiPrompt(prev => [prev, e.results[0][0].transcript].filter(Boolean).join(' '));
+    speech.onresult = (e: any) =>
+      setAiPrompt((prev) => [prev, e.results[0][0].transcript].filter(Boolean).join(' '));
     speech.onend = () => setDictating(false);
     speech.start();
     setDictating(true);
@@ -81,13 +78,13 @@ export function SlidesTab({
   const [aiPrompt, setAiPrompt] = useState('');
   const [ttsScript, setTtsScript] = useState(
     mcAudio?.script ||
-      `Thank you for joining ${config.title}. 皆さん、ありがとうございました！ Enjoy the konshinkai!`
+      `Thank you for joining ${config.title}. 皆さん、ありがとうございました！ Enjoy the konshinkai!`,
   );
 
   const safeIdx = Math.min(Math.max(0, selectedIdx), Math.max(0, slides.length - 1));
   const activeSlide = slides[safeIdx];
 
-  const visible = slides.map((s, i) => s.hidden ? -1 : i).filter(i => i >= 0);
+  const visible = slides.map((s, i) => (s.hidden ? -1 : i)).filter((i) => i >= 0);
   function present() {
     if (!visible.length) return;
     if (activeSlide.hidden) setSelectedIdx(visible[0]);
@@ -101,7 +98,9 @@ export function SlidesTab({
   }
 
   useEffect(() => {
-    function onChange() { if (!document.fullscreenElement) setFullscreen(false); }
+    function onChange() {
+      if (!document.fullscreenElement) setFullscreen(false);
+    }
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
@@ -111,9 +110,17 @@ export function SlidesTab({
       const tag = (e.target as HTMLElement)?.tagName;
       if (!fullscreen && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT')) return;
       if (e.key === 'ArrowRight') {
-        setSelectedIdx(fullscreen ? visible.find(i => i > safeIdx) ?? safeIdx : Math.min(slides.length - 1, safeIdx + 1));
+        setSelectedIdx(
+          fullscreen
+            ? (visible.find((i) => i > safeIdx) ?? safeIdx)
+            : Math.min(slides.length - 1, safeIdx + 1),
+        );
       } else if (e.key === 'ArrowLeft') {
-        setSelectedIdx(fullscreen ? [...visible].reverse().find(i => i < safeIdx) ?? safeIdx : Math.max(0, safeIdx - 1));
+        setSelectedIdx(
+          fullscreen
+            ? ([...visible].reverse().find((i) => i < safeIdx) ?? safeIdx)
+            : Math.max(0, safeIdx - 1),
+        );
       } else if (e.key === 'Escape' && fullscreen) {
         exitPresenter();
       }
@@ -194,7 +201,7 @@ export function SlidesTab({
               <Maximize2 size={13} /> Present Fullscreen
             </button>
             <button className="btn btn-sm" onClick={onResyncFromTriage} disabled={busy}>
-              <RefreshCw size={13} /> Re-sync from Triage
+              <RefreshCw size={13} /> Resume auto-update
             </button>
             <button className="btn btn-sm" onClick={addBlankSlide}>
               <Plus size={13} /> Blank Slide
@@ -210,7 +217,7 @@ export function SlidesTab({
                 downloadBlob(
                   exportSlidesStandaloneHtml(slides, config),
                   'loopback-deck.html',
-                  'text/html'
+                  'text/html',
                 )
               }
             >
@@ -219,11 +226,7 @@ export function SlidesTab({
             <button
               className="btn btn-sm"
               onClick={() =>
-                downloadBlob(
-                  exportSlidesMarkdown(slides, config),
-                  'loopback-deck.md',
-                  'text/markdown'
-                )
+                downloadBlob(exportSlidesMarkdown(slides, config), 'loopback-deck.md', 'text/markdown')
               }
             >
               <Download size={13} /> Markdown
@@ -234,7 +237,7 @@ export function SlidesTab({
                 downloadBlob(
                   JSON.stringify({ event: config.title, slides }, null, 2),
                   'loopback-deck.json',
-                  'application/json'
+                  'application/json',
                 )
               }
             >
@@ -274,9 +277,7 @@ export function SlidesTab({
                   </span>
                   {s.hidden && <EyeOff size={11} color="#94a3b8" />}
                 </div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.3 }}>
-                  {s.title}
-                </div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.3 }}>{s.title}</div>
               </button>
             ))}
           </div>
@@ -299,9 +300,7 @@ export function SlidesTab({
                 )}
               </div>
               <h1 className="slide-stage-title">{activeSlide.title}</h1>
-              {activeSlide.titleJa && (
-                <div className="slide-stage-ja">{activeSlide.titleJa}</div>
-              )}
+              {activeSlide.titleJa && <div className="slide-stage-ja">{activeSlide.titleJa}</div>}
               {activeSlide.subtitle && (
                 <div className="slide-stage-sub">
                   {activeSlide.subtitle}
@@ -347,7 +346,8 @@ export function SlidesTab({
                   color: 'var(--text-dim)',
                 }}
               >
-                {fullscreen ? visible.indexOf(safeIdx) + 1 : safeIdx + 1} / {fullscreen ? visible.length : slides.length} · loopback
+                {fullscreen ? visible.indexOf(safeIdx) + 1 : safeIdx + 1} /{' '}
+                {fullscreen ? visible.length : slides.length} · loopback
               </div>
             </div>
           )}
@@ -375,7 +375,11 @@ export function SlidesTab({
             </div>
             {activeSlide && (
               <div className="row">
-                <button className="btn btn-sm btn-ghost" onClick={() => moveSlide(-1)} disabled={safeIdx === 0}>
+                <button
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => moveSlide(-1)}
+                  disabled={safeIdx === 0}
+                >
                   <ArrowUp size={13} />
                 </button>
                 <button
@@ -385,7 +389,11 @@ export function SlidesTab({
                 >
                   <ArrowDown size={13} />
                 </button>
-                <button className="btn btn-sm btn-ghost" onClick={duplicateSlide} title="Duplicate slide">
+                <button
+                  className="btn btn-sm btn-ghost"
+                  onClick={duplicateSlide}
+                  title="Duplicate slide"
+                >
                   <Copy size={13} />
                 </button>
                 <button
@@ -410,8 +418,8 @@ export function SlidesTab({
           {/* AI Edit-by-Prompt Card */}
           <div className="card" style={{ borderColor: 'rgba(129,140,248,0.38)' }}>
             <h3 className="card-title">
-              <Wand2 size={15} color="#a5b4fc" />
-              Edit with Agent (AI Edit-by-Prompt)
+              <Wand2 size={15} color="#3348ce" />
+              Edit with Agent
             </h3>
             <p className="card-sub">
               Update the structured slide JSON via Gemini with one instruction — full Undo supported.
@@ -424,9 +432,11 @@ export function SlidesTab({
                 onChange={(e) => setAiPrompt(e.target.value)}
                 placeholder='e.g., "Shorten Talk 2 Q&A to 3 crisp bullets with Japanese headings and a warmer tone"'
               />
-              {Speech && mode === 'live' && <button type="button" className="btn" disabled={dictating || busy} onClick={dictate}>
-                {dictating ? 'Listening…' : 'Dictate'}
-              </button>}
+              {Speech && mode === 'live' && (
+                <button type="button" className="btn" disabled={dictating || busy} onClick={dictate}>
+                  {dictating ? 'Listening…' : 'Dictate'}
+                </button>
+              )}
               <button
                 type="submit"
                 className="btn btn-indigo"
@@ -444,7 +454,7 @@ export function SlidesTab({
               ))}
             </div>
             {lastAiSummary && (
-              <div style={{ marginTop: 10, fontSize: 12, color: '#99f6e4' }}>
+              <div style={{ marginTop: 10, fontSize: 12, color: '#3043a2' }}>
                 Last AI edit: {lastAiSummary}
               </div>
             )}
@@ -453,7 +463,7 @@ export function SlidesTab({
           {/* Inline Manual Editor */}
           {activeSlide && (
             <div className="card">
-              <h3 className="card-title">Inline Manual Slide Editor</h3>
+              <h3 className="card-title">Edit slide</h3>
               <p className="card-sub">Edit any field directly — projector preview updates instantly.</p>
               <div className="stack-md">
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: 12 }}>
@@ -472,13 +482,21 @@ export function SlidesTab({
                       value={activeSlide.type}
                       onChange={(e) => updateActive({ type: e.target.value as SlideType })}
                     >
-                      {(['title', 'qa', 'answers', 'themes', 'konshinkai', 'takeaway', 'custom'] as SlideType[]).map(
-                        (t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        )
-                      )}
+                      {(
+                        [
+                          'title',
+                          'qa',
+                          'answers',
+                          'themes',
+                          'konshinkai',
+                          'takeaway',
+                          'custom',
+                        ] as SlideType[]
+                      ).map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -556,7 +574,7 @@ export function SlidesTab({
                   >
                     <div className="row-between" style={{ marginBottom: 8 }}>
                       <label className="label" style={{ margin: 0 }}>
-                        Optional Audio Bonus (gemini-3.8-flash-tts)
+                        Closing audio
                       </label>
                       {mcAudio && <span className="badge badge-cyan">{mcAudio.model}</span>}
                     </div>

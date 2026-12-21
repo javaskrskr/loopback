@@ -15,19 +15,23 @@ npm run dev
 
 Open the localhost URL Vite prints. To request a different port use `npm run dev -- --port 5183`.
 
-1. In **Collect**, click **Masked** to see two redacted examples. Only approved submissions appear in this feed.
-2. In **Triage & Host**, inspect the four quarantined examples, change a route or host reply and click **Push to Slides**. This rebuilds the deck. Use **Undo** to restore the previous version.
-3. In **Slides**, edit a title, hide or reorder slides, then **Present Fullscreen**. Use ←, → and Escape. The final replay slide has a bilingual audio clip. Download **HTML Deck** for offline projection. Markdown includes notes. JSON includes hidden slides and notes for editing. Audio plays in the app and is separate from the HTML export.
-4. In **Build Pack**, choose `builder-07` or `shibuya-dev` for a saved starter. Download the script and README into a separate folder for each. Review generated code before running it. Export the brief as HTML or EML, or copy the prompt and open your preferred tool. No mail is sent.
+### Walk through the demo
+
+1. **Audience** opens first. Type a question and send it. Talk selection is automatic unless you pick a speaker. This local rehearsal uses simple rules for new questions. It never calls a model. The preloaded examples come from the recorded Gemini run.
+2. Switch to **Host**. Find the question in the queue and on the **Stage screen**. Open **Held** to inspect blocked examples. Change a destination or reply to see the stage update. **Room activity** contains model metrics.
+3. Choose **Connect a Google Drive PDF**, paste a Drive file link, then **Present**. Switch between **Original slides** and **Live Q&A**. Drive still controls access. Loopback leaves the PDF intact and keeps the link in this tab. The PDF is excluded from all exports and model inputs.
+4. **Edit slides** opens the advanced editor. Edits pause automatic deck changes so the next batch cannot overwrite your work. Resume to rebuild from the latest questions. Download the HTML deck for offline projection, Markdown with notes or JSON with hidden slides and notes. Audio plays separately on the final slide in the editor.
+5. Return to **Audience → My build pack**. Try the saved examples for `builder-07` or `shibuya-dev`. Download each starter script and README into a separate folder and review the code. Export a brief as HTML or EML. No mail is sent.
 
 ## Live mode
 
 If `.env` already has a working Gemini key, leave it in place. Otherwise use `cp -n .env.example .env` and fill in `GEMINI_API_KEY` privately. Restart Vite after changes. Never use a `VITE_` prefix for secrets.
 
-- On the default local Vite server, choose **Live API** and join with `TOKYO26` to exercise host controls. This public demo code is a local convenience. A configured `HOST_PASSCODE` overrides it. Production requires a separate host secret.
-- For a two-browser test, set distinct `EVENT_PASSCODE` and `HOST_PASSCODE` in `.env`. Join with the event code in a second tab and send a sample. Keep that tab open. On the host tab click **Refresh inbox**, then **Triage & Host → Re-run Triage**. Review, reply and **Push to Slides** to publish the Q&A context for briefs.
-- From the original attendee tab, select the same alias and click the consent checkbox and **Consent & Generate Build Brief**. Generating code takes another click. A fresh page gets a new random attendee session. Asking for another alias cannot retrieve another session's notes.
-- Use `LOOPBACK_MANAGED=true` to opt into managed slide editing, briefs and starter generation. Google stores these agent interactions. Ordinary model requests use `store: false`. Read the [data flow and setup guide](AI_STUDIO.md) before using real participant data.
+- Select **Join live**. Your code determines your role. Set distinct `EVENT_PASSCODE` and `HOST_PASSCODE` values in `.env`. Only local Vite uses the defaults `GUEST26` and `TOKYO26` when the corresponding value is missing. Production requires a private host code.
+- Join with each code in separate tabs. Send text or a short voice memo as the attendee. Open tabs check the room every few seconds. New approved questions trigger grouping, routing and slide updates automatically. One browser holds a processing lease per batch. Keep at least one tab open. Closing all tabs pauses processing until someone reconnects.
+- Guests can change the destination beside their own question. Hosts can override it, reply, pause stage updates or refine **Grouping preferences**. Replies and routing overrides survive regrouping. Review questions before projecting sensitive events. Use **Pause** to freeze the projection while processing continues.
+- The attendee's **My build pack** combines their approved questions with current replies. Only explicit consent triggers generation. Starter code takes a separate click. Keep the same tab and alias to retain access.
+- Use `LOOPBACK_MANAGED=true` to opt into managed slide editing, briefs and starter generation. Google stores these interactions. Ordinary model requests use `store: false`. Read the [setup guide](AI_STUDIO.md) before using real participant data.
 
 ## Architecture
 
@@ -41,11 +45,12 @@ flowchart TD
   Guard -->|Mask| Mask[Local redaction and Gemini masking]
   Mask --> Inbox
   Guard -->|Quarantine| Log[Host moderation only]
-  Inbox -->|Host runs triage| Agg[Aggregator · Interactions API]
+  Inbox -->|Automatic batches| Agg[Aggregator · Interactions API]
   Agg --> Router[Decision maker · Decisions API]
-  Router --> Host[Host review and replies]
-  Host -->|Push| Slides[Slide builder and editor]
-  Host -->|Published answers| Brief[Opt-in Build Pack]
+  Router --> Slides[Live Q&A and takeaway slides]
+  Router --> Host[Optional host overrides and replies]
+  Host --> Slides
+  Host -->|Answers| Brief[Opt-in Build Pack]
   Inbox -->|Own approved notes and consent| Brief
   Slides -->|Edit| Engine[Gemini model or managed Antigravity agent]
   Brief --> Engine
@@ -102,7 +107,7 @@ Optionally set `LOOPBACK_MANAGED=true` in Production before redeploying. Check `
 ## Reuse at another meetup
 
 1. Give [event.config.json](event.config.json) a unique `eventId` for every event. Update titles, date, venue, talks, JP/EN labels, tone, networking prompts and example aliases. Keep at least one talk, with a unique stable ID for each. The config passcode is public demo data.
-2. Restart or redeploy. Live mode loads the event from the server. The Tokyo replay stays independent. Change the example prompts in [CollectTab](src/components/CollectTab.tsx) and [SlidesTab](src/components/SlidesTab.tsx) if your talks differ. Edit [slide templates](src/utils/slides.ts) for the closing message.
+2. Restart or redeploy. Live mode loads the event from the server. The Tokyo replay stays independent. Change the example prompts in [SlidesTab](src/components/SlidesTab.tsx) if your talks differ. Edit [slide templates](src/utils/slides.ts) for the closing message.
 3. For a new public replay, update [synthetic inputs](src/data/seed-inputs.json), sample aliases, replies and script in [the seed runner](scripts/run-seed-pipeline.mjs). Review the results before publishing. Rotate the private codes and disable live access after the event.
 
 ## Verification
@@ -116,6 +121,8 @@ npm start
 ```
 
 The build type-checks React, server and function code. The production check briefly opens a local port. `npm start` serves the build and API on port 8080 or `PORT`. `npm run preview` only serves static replay.
+
+With configured room credentials, `node --env-file=.env scripts/check-room.mjs` verifies both roles, sync and reply persistence in a separate event namespace with synthetic data. It uses the configured store and makes no model calls.
 
 The following optional checks call Google and can consume quota. The smoke test uses synthetic data and needs a local memory room without Redis settings. The seed runner replaces the replay JSON and, when TTS succeeds, its WAV.
 

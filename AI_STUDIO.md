@@ -19,12 +19,12 @@ Check for `ok: true` in the model probes. Decision 2 should show typed answers a
 
 | Button | Server route | What does the work |
 | --- | --- | --- |
-| Join live or Refresh inbox | `POST /api/room` | Verifies the code and returns the appropriate session view. No model call. |
-| Send Through Guard | `POST /api/submit` | Flash-Lite classifies text. Flash processes audio. Decision 2 evaluates four moderation questions together. Local patterns and an extra model pass handle masking. |
-| Re-run Triage | `POST /api/aggregate` | Hydrogen clusters approved notes. Decision 2 routes each cluster and scores demand and build potential. |
-| Push to Slides | `POST /api/slides`, action `build` | TypeScript builds slides and saves the reviewed Q&A for personal briefs. No model call. |
+| Join live or automatic refresh | `POST /api/room` | Verifies the code and returns the appropriate session view. No model call. |
+| Send | `POST /api/submit` | Flash-Lite classifies text. Flash processes audio. Decision 2 evaluates four moderation questions together. Local patterns and an extra model pass handle masking. |
+| Automatic grouping or host regroup | `POST /api/room` action `sync` or `POST /api/aggregate` | Hydrogen clusters approved notes. Decision 2 routes each cluster and scores demand and build potential. |
+| Stage updates | `src/utils/slides.ts` | The host page rebuilds the deck from new clusters and replies. No extra model call. |
 | Apply AI Edit | `POST /api/slides`, action `ai-edit` | A model or managed agent returns edited JSON. Undo keeps a local previous copy. |
-| Consent & Generate Build Brief | `POST /api/build-pack`, action `brief` | Uses the current alias's approved notes and matching published answers. |
+| Consent & generate my brief | `POST /api/build-pack`, action `brief` | Uses the current alias's approved notes and matching published answers. |
 | Generate Runnable Starter Demo | Same route, action `starter-demo` | Generates a script and README on request. Loopback never runs the generated code. |
 | Generate MC Audio | `POST /api/tts` | Flash TTS synthesizes the wrap-up on the takeaway slide. |
 
@@ -70,7 +70,7 @@ In the default path, Loopback supplies task instructions and JSON schemas to [Ge
 
 1. Run `npm run probe:agent` to verify access using a tiny JSON task. This creates a stored agent interaction.
 2. Set `LOOPBACK_MANAGED=true` on the **server**, restart and check `/api/health` for `managed: true`. This is a configuration indicator. Verify a real call with the next step.
-3. In Live API, join as host and use **Slides → Edit with Agent**. Try “Set the English title on slide 1 to Welcome, Tokyo. Keep everything else.” Confirm the success banner reports `antigravity-preview-09-2026`. Try Undo. The Build Pack confirmation also reports the actual provider.
+3. Use **Join live** with the host code, then **Edit slides → Edit with Agent**. Try “Set the English title on slide 1 to Welcome, Tokyo. Keep everything else.” Confirm the success banner reports `antigravity-preview-09-2026`. Try Undo. The Build Pack confirmation also reports the actual provider.
 4. For a repeatable end-to-end check without changing the replay, run `LOOPBACK_MANAGED=true node --env-file=.env scripts/smoke-live.mjs` with Redis variables unset. It uses a fresh in-process room.
 
 [server/managed.ts](server/managed.ts) supplies the agent ID, an isolated remote environment with network access disabled, instructions and the output schema. With the same beta client the core call looks like this.
@@ -109,9 +109,11 @@ Agent access errors 403/404 fall back to a direct model. Other failures such as 
 | `LOOPBACK_MANAGED` | Optional. Set to `true` only after reviewing storage and testing access |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Optional for one Node process. Use both for a shared room across instances and restarts |
 
-4. Check preview, including **Live API → Join live** if configured. Use a synthetic question. Confirm that the attendee sees Collect and Build Pack, while the host also sees Triage and Slides. Test mic access on the HTTPS deployment. Dictation uses the browser's speech recognition where available.
+For the original PDF, select **Host → Connect a Google Drive PDF** and paste the link in your own browser. To preconfigure a live host, set the optional server variable `ORIGINAL_DECK_URL` to its Drive link. Only host sessions receive this setting. Avoid adding private links to source control.
+
+4. Check preview, including **Join live** if configured. Use a synthetic question. Confirm that the attendee sees Ask a question and My build pack, while the host sees Room questions and Stage screen. Test mic access on the HTTPS deployment. Dictation uses the browser's speech recognition where available.
 5. Click **Publish** at the upper right. Review the project, tier and URL, then confirm **Publish your app** if ready to make it public. [Google's publishing guide](https://aistudio.google.com/docs/aistudio-deploying) describes Cloud Run hosting and Starter Tier limits. A hosting allowance does not guarantee Gemini quota.
-6. Open the published URL followed by `/api/health`. Expect JSON with `ok: true`. For live, look for `liveConfigured: true`. Test separate guest and host tabs again on that URL. Use **Refresh inbox** or **Re-run Triage** to pick up new attendee submissions.
+6. Open the published URL followed by `/api/health`. Expect JSON with `ok: true`. For live, look for `liveConfigured: true`. Test separate guest and host tabs again on that URL. Leave the tabs open. The host queue and stage update automatically.
 
 ## 4. Deploy directly from the local folder without GitHub
 
@@ -130,6 +132,6 @@ Inspect the upload list before deploying. The included `.gcloudignore` excludes 
 
 - Use **Replay** for an unrestricted public demo. Live is a small-event MVP. Anyone who knows the attendee code can trigger paid calls. Use strong temporary codes, restrict access, set appropriate project limits and add rate limiting before broad distribution. The app has no individual sign-in or hard spending cap.
 - The collector and guard receive original text or audio-derived text before masking. Explain that to attendees. Avoid private content. Moderation is fallible. Review slides before presenting them. Keep the host inbox off the projector.
-- The server holds up to 200 submissions. Memory mode loses them on restart, scale-to-zero or instance changes. For a real event, use [Upstash Redis REST](https://upstash.com/docs/redis/features/restapi) with an HTTPS endpoint and a write-capable token. Vercel live mode requires both. Redis inbox and published-cluster keys each expire 24 hours after the last write to that key. Use a new event ID for each meetup. Quarantine text is available to hosts only in live mode.
-- Draft slide edits, unfinished host replies, generated briefs and attendee session IDs stay in the page. Export before leaving live mode or reloading. The host's **Push to Slides** saves reviewed clusters for attendee briefs. It does not synchronize a projector on a separate device.
+- The server holds up to 200 submissions. Memory mode loses them on restart, scale-to-zero or instance changes. For a real event, use [Upstash Redis REST](https://upstash.com/docs/redis/features/restapi) with an HTTPS endpoint and a write-capable token. Vercel live mode requires both. Redis inbox, recap and edit keys each expire 24 hours after the last write to that key. Use a new event ID for each meetup. Quarantine text is available to hosts only in live mode.
+- Draft slide edits, unfinished host replies, generated briefs and attendee session IDs stay in the page. Export before leaving live mode or reloading. Saved replies and destinations apply across sessions automatically. Slide edits and presenter position stay on the host device.
 - If health returns HTML, the host is serving only the static frontend. Use `npm start` after building, or deploy the root project to Vercel. If live stays disabled, check the server settings, distinct codes and Redis pair. For 429 responses, use Replay while checking [quota and rate limits](https://aistudio.google.com/docs/rate-limits).
